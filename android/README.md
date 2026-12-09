@@ -50,7 +50,7 @@ Later: **Git → Pull**, then **▶ Run**. Errors: the Build panel's red text; p
 - **SETUP**: each lane's MIDI channel, SELECTED CH, FX CHANNEL, MIDI KEYS (PLAY / FM-1 KEYS), the keys' scale, the
   tempo (the app's own, − / +, or the MIDI clock), and the monitor: audio rate and latency, load and peak, MIDI per
   channel, the last message, connected controllers.
-- Top bar: the preset loaded (tap: PRESETS; * edited), PLAY ALL / STOP ALL, MUTE ALL, RANDOM, UNDO, ALL OFF.
+- Top bar: the pages, PLAY ALL / STOP ALL, MUTE ALL, RANDOM, UNDO, ALL OFF.
 
 The state (the scene, the settings, your U01-U16) is saved in the app's storage when the screen closes, when MidiSeq
 lets go, and every minute; it comes back at the next start.

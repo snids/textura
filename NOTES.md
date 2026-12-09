@@ -29,4 +29,4 @@ See `android/README.md` (Testing checklist). Report load and peak (SETUP) with 1
   eleven categories share the page's width (the last one was half off the screen).
 - 2026-12-09: deeper greens (fern, fir; no mint or lime), light text on deep fills; the top bar's ◀ ▶ gone (tap the
   preset's name for PRESETS); the icon redrawn on black.
-- 2026-12-09: the top bar's value readout and output meter removed.
+- 2026-12-09: the top bar's value readout, output meter and preset name removed (the room kept for a later button).
