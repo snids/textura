@@ -14,6 +14,13 @@ checklist are in `android/README.md`.
 - RANDOM's groups (what a roll may change), as the plugin's dice ticks; now all four are rolled.
 - Render at 48 kHz natively instead of resampling (the app is 44.1 kHz throughout; low priority).
 - If the tablet's load is high with 16 lanes: a governor build (not LN_HQ) with a pool sized from the tablet.
+- Fader values (undecided: try the fills alone first). The faders show only their fill; the top bar's readout of the
+  name and value is gone. If numbers are wanted: on the lane cards, the label under a vertical fader becomes its value
+  while a finger is on it ("−6 dB", "R 20") and goes back on release; on EFFECTS, MOVEMENT and SETUP, a small value
+  always at the right end of each horizontal fader.
+- The matrix's SPREAD: dim it on a slot whose target is not ALL LANES or whose source is not an LFO (it does nothing
+  there). With 16 lanes, full SPREAD (90 degrees a lane) puts lanes 1, 5, 9, 13 in step; about 25 % spreads all 16
+  over one cycle.
 
 ## Testing checklist
 
