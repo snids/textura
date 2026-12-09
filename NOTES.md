@@ -18,6 +18,10 @@ checklist are in `android/README.md`.
   name and value is gone. If numbers are wanted: on the lane cards, the label under a vertical fader becomes its value
   while a finger is on it ("−6 dB", "R 20") and goes back on release; on EFFECTS, MOVEMENT and SETUP, a small value
   always at the right end of each horizontal fader.
+- A gain stage (undecided: test the drive on headphones first). The DRIVE stays level-neutral (saturation only). If
+  quiet lanes need more push or level: an INPUT GAIN ahead of the drive (0 .. +12 dB, so a quiet lane reaches the
+  circuits' clipping, their full scale ~0.3 V as a guitar's), and / or a per-lane GAIN beyond LEVEL's top. App build
+  only, as TX_LANE_FX.
 - The matrix's SPREAD: dim it on a slot whose target is not ALL LANES or whose source is not an LFO (it does nothing
   there). With 16 lanes, full SPREAD (90 degrees a lane) puts lanes 1, 5, 9, 13 in step; about 25 % spreads all 16
   over one cycle.
