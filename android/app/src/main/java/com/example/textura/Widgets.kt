@@ -35,7 +35,7 @@ const val LEAF = 0xFF8DAA62.toInt()        // oak leaf (headings)
 const val FOREST = 0xFF6E9B4F.toInt()
 const val SEA = 0xFF4E8A80.toInt()         // deep pool
 const val SKY = 0xFF7FA6C4.toInt()
-const val SAND = 0xFFB89A6A.toInt()
+const val SAND = 0xFFA07C52.toInt()   // tanned leather (was B89A6A: too pale)
 const val STONE = 0xFF8E9286.toInt()
 
 // One colour per lane: forest green, lake blue, bark brown and stone grey in turn, so neighbours differ.
