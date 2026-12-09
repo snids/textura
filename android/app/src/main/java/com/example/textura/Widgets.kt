@@ -180,6 +180,14 @@ class ParamFader(context: Context, vertical: Boolean, colour: Int, labelDp: Int 
         fader.onTouchChanged = { down -> Readout.show?.invoke(if (down) "$name   ${formatter(current)}" else null) }
     }
 
+    // A label under a narrow vertical fader: the whole name on one line, its type shrunk to fit (8 .. 12 sp).
+    fun fitLabel() {
+        label.ellipsize = null
+        label.setAutoSizeTextTypeUniformWithConfiguration(8, 12, 1, TypedValue.COMPLEX_UNIT_SP)
+        label.setPadding(0, context.dp(2), 0, 0)
+        label.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, context.dp(18))   // (autosize needs a fixed size)
+    }
+
     fun setup(name: String, short: String, hi: Int, def: Int, bipolar: Boolean) {
         this.name = name
         this.hi = hi

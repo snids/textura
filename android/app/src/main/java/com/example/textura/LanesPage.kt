@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LanesPage.kt
-// Page 1: the lanes, eight at a time (1-8, 9-16), each a card: its sound, HOW MANY, HOW ACTIVE, its sound's cards,
+// Page 1: the lanes, six at a time (1-6, 7-12, 13-16), each a card: its sound, HOW MANY, HOW ACTIVE, its sound's cards,
 // LEVEL and PAN, its activity. LANES - / + sets how many are in use.
 package com.example.textura
 
@@ -58,8 +58,12 @@ class LaneCard(context: Context, val lane: Int, private val onSelect: (Int) -> U
         sound.setOnClickListener { chooseSound() }
         head.addView(sound, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = context.dp(4) })
         val dice = context.button("⚄", 15f) { TexturaBridge.event(TexturaBridge.EV_DICE, lane, (System.nanoTime() and 0x7FFFFFFF).toInt()) }
-        for (b in listOf<View>(dice, run, mute, solo)) {
-            head.addView(b, LayoutParams(context.dp(34), context.dp(32)).apply { marginStart = context.dp(3) })
+        for (b in listOf(dice, run, mute, solo)) {
+            // (no padding: the glyph centred in its square)
+            b.setPadding(0, 0, 0, 0)
+            b.gravity = Gravity.CENTER
+            b.includeFontPadding = false
+            head.addView(b, LayoutParams(context.dp(40), context.dp(36)).apply { marginStart = context.dp(4) })
         }
         run.setOnClickListener { TexturaBridge.event(TexturaBridge.EV_LANERUN, lane, if (run.on) 0 else 1) }
         mute.setOnClickListener { TexturaBridge.event(TexturaBridge.EV_MUTE, lane, if (mute.on) 0 else 1) }
@@ -80,10 +84,13 @@ class LaneCard(context: Context, val lane: Int, private val onSelect: (Int) -> U
         body.setPadding(0, context.dp(6), 0, 0)
         for (j in 0 until 8) {
             Params.of(TexturaBridge.laneId(lane, TexturaBridge.PL_CARD0 + j))?.let { cards[j].bind(it, "") }
+            cards[j].fitLabel()
             body.addView(cards[j], LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         }
+        level.fitLabel()
+        pan.fitLabel()
         body.addView(View(context), LayoutParams(context.dp(6), 1))
-        Params.of(TexturaBridge.laneId(lane, TexturaBridge.PL_LEVEL))?.let { level.bind(it, "LVL") }
+        Params.of(TexturaBridge.laneId(lane, TexturaBridge.PL_LEVEL))?.let { level.bind(it, "LEVEL") }
         Params.of(TexturaBridge.laneId(lane, TexturaBridge.PL_PAN))?.let { pan.bind(it, "PAN") }
         body.addView(level, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         body.addView(pan, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
@@ -135,8 +142,8 @@ class LaneCard(context: Context, val lane: Int, private val onSelect: (Int) -> U
             shownLabels = labels
             for (j in 0 until 8) {
                 val lab = Synth.cardLabels[lane][j]
-                cards[j].visibility = if (j < n) View.VISIBLE else View.INVISIBLE
-                cards[j].label.text = lab.take(4)
+                cards[j].visibility = if (j < n) View.VISIBLE else View.GONE   // (the sound's cards share the width)
+                cards[j].label.text = lab
                 cards[j].name = "L${lane + 1} $lab"
             }
         }
@@ -162,7 +169,11 @@ class LanesPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
     val cards = Array(TexturaBridge.LANES) { k -> LaneCard(context, k, onSelect) }
     private val rows = Array(2) { LinearLayout(context) }
     private var bank = 0
-    private val bankButtons = listOf(context.button("LANES 1-8", 13f) { showBank(0) }, context.button("LANES 9-16", 13f) { showBank(1) })
+    private val bankButtons = (0 until BANKS).map { b ->
+        val first = b * PER_BANK + 1
+        val last = minOf((b + 1) * PER_BANK, TexturaBridge.LANES)
+        context.button("LANES $first-$last", 13f) { showBank(b) }
+    }
     private val count = context.text("", 14f, Color.WHITE, bold = true)
 
     init {
@@ -186,13 +197,17 @@ class LanesPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
         TexturaBridge.param(TexturaBridge.ID_LANES, n.coerceIn(1, TexturaBridge.LANES) - 1)
     }
 
+    private fun lanesOf(b: Int) = (b * PER_BANK until minOf((b + 1) * PER_BANK, TexturaBridge.LANES))
+
     fun showBank(b: Int) {
         bank = b
         for (r in rows) r.removeAllViews()
-        for (i in 0 until 8) {
-            val card = cards[b * 8 + i]
-            rows[i / 4].addView(card, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
-                setMargins(context.dp(3), context.dp(3), context.dp(3), context.dp(3))
+        for (i in 0 until PER_BANK) {
+            val k = b * PER_BANK + i
+            // (the last bank has four lanes: the empty places keep the cards' width)
+            val v: View = if (k < TexturaBridge.LANES) cards[k] else View(context)
+            rows[i / PER_ROW].addView(v, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
+                setMargins(context.dp(4), context.dp(4), context.dp(4), context.dp(4))
             })
         }
         bankButtons.forEachIndexed { i, t ->
@@ -204,22 +219,26 @@ class LanesPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
 
     // The bank that holds lane k (a lane chosen elsewhere: by the keys, SELECTED CH).
     fun reveal(k: Int) {
-        if (k / 8 != bank) showBank(k / 8)
+        if (k / PER_BANK != bank) showBank(k / PER_BANK)
     }
 
     fun show() {
         val n = Synth.nlane
         count.text = "$n"
-        for (i in 0 until 8) {
-            val k = bank * 8 + i
-            val card = cards[k]
-            card.alpha = if (k < n) 1f else 0.35f
-            card.show()
+        for (k in lanesOf(bank)) {
+            cards[k].alpha = if (k < n) 1f else 0.35f
+            cards[k].show()
         }
-        bankButtons[1].alpha = if (n > 8) 1f else 0.5f
+        bankButtons.forEachIndexed { b, t -> t.alpha = if (b * PER_BANK < n) 1f else 0.5f }
     }
 
     fun showActivity(peaks: IntArray) {
-        for (i in 0 until 8) cards[bank * 8 + i].showActivity(peaks[bank * 8 + i])
+        for (k in lanesOf(bank)) cards[k].showActivity(peaks[k])
+    }
+
+    companion object {
+        const val PER_ROW = 3
+        const val PER_BANK = 6       // two rows of three
+        const val BANKS = (TexturaBridge.LANES + PER_BANK - 1) / PER_BANK
     }
 }

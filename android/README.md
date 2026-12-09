@@ -38,10 +38,10 @@ Later: **Git → Pull**, then **▶ Run**. Errors: the Build panel's red text; p
 
 ## The pages
 
-- **LANES**: lanes 1-8 / 9-16, eight cards at a time; LANES IN USE − / +. A card: its number and MIDI channel (tap the
+- **LANES**: lanes 1-6 / 7-12 / 13-16, six cards at a time (two rows of three); LANES IN USE − / +. A card: its number and MIDI channel (tap the
   number: the selected lane), its sound (tap: families, then sounds), ⚄ a random sound, ▶ stop / play it again, M
   mute, S solo; HOW MANY (OFF 1 2 4 10 19 32) and HOW ACTIVE (OFF 1-9): tap or slide; the sound's own cards (red
-  name: the modulation moves it), LVL, PAN; its activity. Double-tap a fader: its default. A finger on a control shows
+  name: the modulation moves it; each named in full under its fader), LEVEL, PAN; its activity. Double-tap a fader: its default. A finger on a control shows
   its full name and value in the top bar.
 - **EFFECTS**: compressor, drive, filter, M/S, output (binaural), grain delay, reverb, groove. Every parameter.
 - **MOVEMENT**: LFO 1-8 (one at a time; routed LFOs are tinted), ENV 1-2, FOLLOW 1-2, the 16-slot matrix (source,
@@ -89,7 +89,7 @@ Not checked here: the Gradle build. The Kotlin was compiled against the Android 
 ## Testing checklist (on the tablet)
 
 - [ ] It builds and starts; sound with F003 (◀ ▶ in the top bar).
-- [ ] LANES: a sound chosen, HOW MANY / HOW ACTIVE, cards, LVL, PAN, M, S, ▶, ⚄; lanes 9-16 after LANES IN USE +.
+- [ ] LANES: a sound chosen, HOW MANY / HOW ACTIVE, cards, LVL, PAN, M, S, ▶, ⚄; lanes 7-16 after LANES IN USE +.
 - [ ] MidiSeq → Textura Synth: notes on a lane's channel, CC 21 / 22 start a lane, the faders follow CCs.
 - [ ] MIDI clock from MidiSeq: SETUP shows its tempo; GRAIN SYNC at 1/4 follows it.
 - [ ] Audio keeps playing with MidiSeq in front.
