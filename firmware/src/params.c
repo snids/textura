@@ -107,7 +107,7 @@ typedef char p_lanes_fit[SC_N <= 16u ? 1 : -1];
 #endif
 #define NOID_P 0xFFFFu
 enum { PL_SOUND, PL_COUNT, PL_ACTIVE, PL_LEVEL, PL_PAN, PL_CARD0 = 8, PL_ODRIVE0 = 32, PL_OFILTER0 = 36, PL_GPART = 48,
-       PL_GCYC };   /* (PL_OFILTER0:
+       PL_GCYC, PL_FXOFF };   /* (PL_OFILTER0:
                                                  * the retired lane FILTER's ids, 36 .. 41) */
 enum { PG_GRAIN0 = 0, PG_GSYNC = 12, PG_REVERB0 = 16, PG_COMP0 = 26, PG_BPM = 32, PG_FINE, PG_STATUS, PG_RUN, PG_TAP,
        PG_SCNTEMPO, PG_SCNFX, PG_CLOCK = 40, PG_INUSB, PG_INTRS, PG_OUT, PG_COLOR, PG_OUTPUT, PG_BINAMT, PG_BINHEAD, PG_DRIVE0 = 48, PG_MF0 = 52, PG_N_ = 56,
@@ -286,6 +286,10 @@ static const p_gx_t PGX[] = {
     {PG_GRV0, "AMOUNT", 127, F_NUM, TX_GR_AMOUNT_DEF}, {PG_GTYPE, "TYPE", TX_GR_NTYPES - 1u, F_GRV, TX_GR_TYPE_DEF},
     {PG_GSHIFT, "SHIFT", 31, F_NUM, 0}, {PGX_LANE | PL_GPART, "PART", TX_GRP_N - 1, F_ENUM, 0},
     {PGX_LANE | PL_GCYC, "CYCLE", 8, F_GRV, 0},
+#ifdef TX_LANE_FX
+    {PGX_LANE | PL_FXOFF, "EFFECTS OFF", 15, F_NUM, 0},   /* (the app's: the bits of the lane's DRIVE, FILTER, DELAY,
+                                                 * REVERB off, tx_core_mix.h TX_MIX_FX_*) */
+#endif
     {PG_SCMODE, "MODE", 2, F_ENUM, PGX_NODEF}, {PG_SCALE, "SCALE", NT_NSCALE - 1u, F_ENUM, PGX_NODEF},
     {PG_ROOT, "ROOT", 11, F_NOTE, PGX_NODEF}, {PG_TRANS, "TRANSP", 48, F_TRANS, PGX_NODEF},
     {PG_SELCH, "SELECTED CH", 16, F_MCH, PGX_NODEF}, {PG_LCH0, "LANE 1 CHANNEL", 16, F_MCH, PGX_NODEF},
@@ -309,6 +313,9 @@ static const p_gx_t *p_gx(uint32_t id)
     return 0;
 }
 
+#ifdef TX_LANE_FX
+static uint8_t p_fxoff[SC_N];                   /* each lane's effects off (PL_FXOFF) */
+#endif
 /* the effects' values (the drive, its filter, the compressor, the grain delay, the reverb) */
 static uint8_t pv_glob[PG_MS0 + TX_MS_NP];      /* (and GROOVE's AMOUNT TYPE SHIFT, 56 .. 58; the M/S's, 96 .. 99) */
 
@@ -571,6 +578,9 @@ static int32_t p_get(uint32_t id)
     case PL_PAN: return sc.pan[s];
     }
     if (i == PL_GPART || i == PL_GCYC) return gr_set[i - PL_GPART][s];
+#ifdef TX_LANE_FX
+    if (i == PL_FXOFF) return p_fxoff[s];
+#endif
     if (i >= PL_CARD0 && i < PL_CARD0 + SCD_MAX) return p_card_get(s, i - PL_CARD0);
     return 0;
 }
@@ -652,6 +662,9 @@ static void p_set(uint32_t id, int32_t v)
     case PL_PAN: sc_pan(s, (uint32_t)v); return;
     }
     if (i == PL_GPART || i == PL_GCYC) { gr_set[i - PL_GPART][s] = (uint8_t)v; return; }
+#ifdef TX_LANE_FX
+    if (i == PL_FXOFF) { p_fxoff[s] = (uint8_t)(v & 15); ln_fx(LN_FX_LANE, s, 0, (uint32_t)(v & 15)); return; }
+#endif
     if (i >= PL_CARD0 && i < PL_CARD0 + SCD_MAX) { p_card_set(s, i - PL_CARD0, (uint32_t)v); return; }
 }
 /* a value as the screen writes it, and its unit apart (0: none); p_text_v: the text of value v (the desktop plugin's

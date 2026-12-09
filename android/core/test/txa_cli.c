@@ -55,6 +55,51 @@ static int pv(uint32_t id)
 }
 static void settle(int blocks) { double pk; (void)render(256u * (uint32_t)blocks, &pk); }
 
+/* each lane's effects (TX_LANE_FX): lane 1 alone, a closed low-pass and a hall with nothing dry; the lane switched out
+ * of the FILTER sounds as with the FILTER open (near: the rain's level swings by some dB); switched out of the REVERB,
+ * it leaves no tail. (The mix itself, exact: a switched-out lane sounds as with that effect off) */
+#define G(i) TXP_ID_GLOB(i)
+static void lane_fx(void)
+{
+    uint32_t k, fo = TXP_ID_LANE(0, TXP_PL_FXOFF);
+    double a, b, o, t0, t1;
+    for (k = 1; k < 16u; k++) txa_event(TXP_EV_LANERUN, k, 0);
+    txa_event(TXP_EV_LANERUN, 0, 1);
+    settle(200);
+    txa_param(G(52 + 1), 0);                    /* (params.c PG_MF0 + LOW PASS: 20 Hz) */
+    settle(100); a = render(48000u * 2u, 0);
+    txa_param(fo, TXP_FXOFF_FILTER);
+    settle(100); b = render(48000u * 2u, 0);
+    txa_param(G(52 + 1), 127);
+    txa_param(fo, 0);
+    settle(100); o = render(48000u * 2u, 0);
+    printf("lane fx: filter closed %.1f dB, the lane out of it %.1f, open %.1f\n", a, b, o);
+    CHECK(b > a + 15.0, "the lane out of the FILTER: louder (%.1f vs %.1f)", b, a);
+    CHECK(fabs(b - o) < 10.0, "the lane out of the FILTER: near it open (%.1f vs %.1f; the sound's own swings)", b, o);
+    txa_param(G(16 + 0), 3);                    /* (PG_REVERB0: TYPE infinite, DECAY ~60 s) */
+    txa_param(G(16 + 2), 119);
+    txa_param(G(16 + 1), 64);
+    txa_param(fo, TXP_FXOFF_REVERB);
+    settle(300);
+    txa_event(TXP_EV_LANERUN, 0, 0);
+    settle(800); t0 = render(48000u, 0);
+    txa_param(fo, 0);
+    txa_event(TXP_EV_LANERUN, 0, 1);
+    settle(300);
+    txa_event(TXP_EV_LANERUN, 0, 0);
+    settle(800); t1 = render(48000u, 0);
+    printf("lane fx: 4 s on, the lane out of the reverb %.1f dB, in it %.1f\n", t0, t1);
+    CHECK(t1 > t0 + 20.0, "the lane out of the REVERB: no tail (%.1f vs %.1f)", t0, t1);
+    txa_param(fo, TXP_FXOFF_DRIVE | TXP_FXOFF_DELAY);
+    settle(4);
+    snap();
+    CHECK(pv(fo) == (TXP_FXOFF_DRIVE | TXP_FXOFF_DELAY), "FXOFF read back (%d)", pv(fo));
+    txa_param(G(16 + 0), 0);
+    txa_param(G(16 + 1), 35);
+    txa_param(G(16 + 2), 64);
+    settle(200);
+}
+#undef G
 static int check(void)
 {
     const txp_catalog_t *c;
@@ -192,12 +237,15 @@ static int check(void)
     snap();
     CHECK(!sn.ui.lane[1].run, "ALL OFF stops the gate's lane");
 
+    lane_fx();
+
     /* the state: saved, changed, loaded back: the same values. (Read with audio stopped: while it runs, the audio
      * thread captures the state, and here this thread is the audio thread; threads tests that way) */
     txa_audio_stop();
     CHECK(txa_state_get(st, sizeof st) > 0, "state get");
     CHECK(!txa_audio_start(RATE), "start again");
     txa_param(TXP_ID_LANE(0, TXP_PL_LEVEL), 5);
+    txa_param(TXP_ID_LANE(0, TXP_PL_FXOFF), 0);
     txa_midi(0xC0, 7, 0, 0);
     settle(400);
     CHECK(!txa_state_set(st), "state set");
@@ -205,6 +253,8 @@ static int check(void)
     snap();
     CHECK(pv(TXP_ID_LANE(1, TXP_PL_LEVEL)) == 33, "state back: lane 2 LEVEL %d", pv(TXP_ID_LANE(1, TXP_PL_LEVEL)));
     CHECK(pv(TXP_ID_LANE(0, TXP_PL_LEVEL)) == 127, "state back: lane 1 LEVEL %d", pv(TXP_ID_LANE(0, TXP_PL_LEVEL)));
+    CHECK(pv(TXP_ID_LANE(0, TXP_PL_FXOFF)) == (TXP_FXOFF_DRIVE | TXP_FXOFF_DELAY), "state back: lane 1 effects off %d",
+          pv(TXP_ID_LANE(0, TXP_PL_FXOFF)));
     CHECK(txa_state_set("{\"textura\":\"2\",\"scene\":\"00zz\"}") != 0, "a broken state refused");
     CHECK(txa_state_set("not json") != 0, "not json refused");
 
@@ -226,8 +276,14 @@ static int check(void)
         txa_event(TXP_EV_SOUND, k, (int32_t)(f << 4 | (k % c->fam[f].n) | TXP_SND_KEEP));
         txa_param(TXP_ID_LANE(k, TXP_PL_COUNT), 6);
         txa_param(TXP_ID_LANE(k, TXP_PL_ACTIVE), 9);
+        txa_param(TXP_ID_LANE(k, TXP_PL_FXOFF), k);   /* (every class of effects off at once: the worst load) */
         txa_event(TXP_EV_LANERUN, k, 1);
     }
+    txa_param(TXP_ID_GLOB(48), 100);            /* (the DRIVE, the FILTER, the delay, the reverb all on: params.c PG_*) */
+    txa_param(TXP_ID_GLOB(48 + 3), 2);
+    txa_param(TXP_ID_GLOB(52), 20);
+    txa_param(TXP_ID_GLOB(0), 64);
+    txa_param(TXP_ID_GLOB(16), 2);
     settle(400);
     {
         struct timespec a, b;

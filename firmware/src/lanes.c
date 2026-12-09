@@ -102,7 +102,7 @@ enum { LN_EV_KEY, LN_EV_PARAM, LN_EV_PAN, LN_EV_SWAP, LN_EV_OFF, LN_EV_FX, LN_EV
 const tx_engine_t *tx_source_hosted(const void *st);
 int tx_source_host_value(const void *st, unsigned id);
 void tx_source_host_param(void *st, unsigned id, unsigned val);
-enum { LN_FX_DRIVE, LN_FX_REVERB = 2, LN_FX_GRAIN, LN_FX_RELATCH, LN_FX_COMP, LN_FX_MS, LN_FX_PHONES };   /* ln_fx groups (1: the lanes' FILTER, retired; as the player's
+enum { LN_FX_DRIVE, LN_FX_REVERB = 2, LN_FX_GRAIN, LN_FX_RELATCH, LN_FX_COMP, LN_FX_MS, LN_FX_PHONES, LN_FX_LANE };   /* ln_fx groups (1: the lanes' FILTER, retired; as the player's
                                                  * txw_fx_param; RELATCH: a whole sound loaded, tx_fx_reverb_relatch;
                                                  * MS: the M/S, the mix's last effect, tx_core_ms.h; PHONES: OUTPUT,
                                                  * the mix's pan: SPEAKERS or HEADPHONES, tx_mix_phones, and its
@@ -281,6 +281,10 @@ static void ln_init(void)
                                                  * bus's begin and the grains' voices: ln_block, ln_render) */
 #ifdef LN_BUS_TIMED
     ln.mix.bus = ln_bus;
+#endif
+#ifdef TX_LANE_FX
+    ln.mix.ins_cls = tx_fx_ins_cls; ln.mix.delay = tx_fx_delay; ln.mix.delay_dry = tx_fx_delay_dry;
+    ln.mix.reverb = tx_fx_reverb;               /* (a lane's own effects off: tx_core_mix.h) */
 #endif
     for (i = 0; i < LN_N; i++) { tx_gen_init(&ln.gen[i], 1u + i); ln.int_id[i] = -1; ln.ar[i] = (uint8_t)i; }
     ln.spare = LN_N;   /* (the player's first
@@ -466,6 +470,9 @@ static void ln_event(const ln_ev_t *v)
         else if (v->a == LN_FX_RELATCH) tx_fx_reverb_relatch(&ln.fx.rev);
         else if (v->a == LN_FX_COMP) tx_comp_param(&ln.mix.comp, v->b, v->c);
         else if (v->a == LN_FX_MS) tx_ms_param(&ln.mix.ms, v->b, v->c);
+#ifdef TX_LANE_FX
+        else if (v->a == LN_FX_LANE) tx_mix_lane_fx(&ln.mix, k, v->c);   /* (c: the bits of its effects off) */
+#endif
         else if (v->a == LN_FX_PHONES) {        /* (b: 0 OUTPUT, 1 its binaural AMOUNT, 2 its HEAD SIZE) */
             if (v->b == 1u) tx_mix_phones_amt(&ln.mix, v->c);
             else if (v->b == 2u) tx_mix_phones_head(&ln.mix, v->c);

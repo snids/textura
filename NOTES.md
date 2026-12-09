@@ -41,3 +41,9 @@ See `android/README.md` (Testing checklist). Report load and peak (SETUP) with 1
   note gates a stopped lane (plays while held). App build only (`SC_FREE_CNT` in firmware/src/scape.c, params.c,
   scenes.c and the bridge's gate in plugin/src/slot_bridge.h); `make android-core-test` covers it.
 - 2026-12-09: MIDI GUIDE page (GuidePage.kt), opened from SETUP: the MIDI IN information and every CC.
+- 2026-12-09: per-lane effect switches (EFFECTS: LANES under DRIVE, FILTER, GRAIN DELAY, REVERB; all on at first,
+  saved with the scene). App build only (`TX_LANE_FX`): engines/tx_core_mix.c runs each set of switched lanes as its
+  own pair (its own DRIVE and FILTER, `tx_fx_t.xc`), the compressor's gain from the whole mix on every pair, the delay
+  and the reverb as sends; the lane param `PL_FXOFF` (params.c, scenes.c). `lane_fx_mix` checks it sample for sample.
+  Cost: each switched set with DRIVE or FILTER on runs its own; 16 lanes in 15 sets, all effects on: host load 5 % ->
+  ~10 %. Check the tablet's load with a few lanes switched.

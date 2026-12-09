@@ -106,7 +106,32 @@ typedef struct {
                                           * and its two low-passes */
         uint8_t pan, run;
     } bin[TX_MIX_SLOTS];
+#ifdef TX_LANE_FX
+    /* TX_LANE_FX (the Android app's build): each slot's effects, on or off. A slot with all on (class 0, the default)
+     * is added into L, R as ever; one with some off into its class's own pair (class = the bits of the effects off,
+     * TX_MIX_FX_*), which runs its own DRIVE and FILTER (ins_cls) and joins the GRAIN DELAY and the REVERB as a send
+     * (delay_* and reverb): with no slot off anywhere every sample is as before. A slot's class change crossfades over
+     * one block; a class left empty runs TX_MIX_LIVE blocks more (its tails) */
+    uint8_t cls[TX_MIX_SLOTS], pcls[TX_MIX_SLOTS];   /* the slot's class wanted, and the one it went to last block */
+    uint8_t live[16];                    /* blocks each class still runs */
+    uint8_t in_cls;                      /* (tx_mix_add inside the class split) */
+    uint16_t touched;                    /* (classes written this block) */
+    int32_t cb[16][2][TX_BLOCK];         /* each class's pair (class 0: L, R) */
+    int32_t sv[2][TX_BLOCK], s1[2][TX_BLOCK], s3[2][TX_BLOCK], gcap[TX_BLOCK];   /* (scratch) */
+    void (*ins_cls)(void *fx, unsigned c, int32_t *L, int32_t *R, unsigned n);   /* class c's DRIVE and FILTER */
+    void (*delay)(void *fx, int32_t *L, int32_t *R, unsigned n);       /* the GRAIN DELAY, in place */
+    void (*delay_dry)(void *fx, int32_t *L, int32_t *R, unsigned n);   /* its last block's dry gain, in place */
+    void (*reverb)(void *fx, int32_t *L, int32_t *R, unsigned n);      /* the REVERB, in place */
+#endif
 } tx_mix_t;
+#ifdef TX_LANE_FX
+#define TX_MIX_FX_DRIVE 1u
+#define TX_MIX_FX_FILTER 2u
+#define TX_MIX_FX_DELAY 4u
+#define TX_MIX_FX_REVERB 8u
+#define TX_MIX_LIVE 200u                   /* (~1.2 s of a class's tails after its last slot left) */
+void tx_mix_lane_fx(tx_mix_t *m, unsigned k, unsigned off);   /* slot k's effects off: TX_MIX_FX_* bits (0: all on) */
+#endif
 /* blk, mid, ilv in a row: 4 KB that pre may use as the other core's scratch (they start on a line after R's) */
 #define TX_MIX_SCR(m) ((void *)(m)->blk)
 #define TX_MIX_SCR_BYTES (4u * TX_BLOCK * sizeof(int32_t))

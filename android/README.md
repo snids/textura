@@ -44,6 +44,10 @@ Later: **Git → Pull**, then **▶ Run**. Errors: the Build panel's red text; p
   MIDI notes play a lane); the sound's own cards (red
   name: the modulation moves it; each named in full under its fader), LEVEL, PAN; its activity. Double-tap a fader: its default.
 - **EFFECTS**: compressor, drive, filter, M/S, output (binaural), grain delay, reverb, groove. Every parameter.
+  Under DRIVE, FILTER, GRAIN DELAY and REVERB, LANES: a switch per lane in use, numbered and coloured like the lanes,
+  all on at first. A lane switched off passes that effect by: drive or filter, its own sound untouched; the delay or
+  the reverb, heard dry (the delay's echoes still go on into the reverb). The compressor and the M/S stay on the
+  whole mix. Saved with the scene (the app's build only, `TX_LANE_FX`; the FM-1 is unchanged).
 - **MOVEMENT**: LFO 1-8 (one at a time; routed LFOs are tinted), ENV 1-2, FOLLOW 1-2, the 16-slot matrix (source,
   target, depth, spread) and MOD CC.
 - **PRESETS**: the factory presets by category, the landscapes, your scenes U01-U16 (SAVE… then a slot: a name, a
@@ -80,9 +84,12 @@ As the desktop plugin ([its MIDI section](../docs/PLUGIN-MANUAL.md#6-midi)), wit
 
 `make android-core-test` builds the core as the app does (one slot, 16 lanes) and runs:
 
+- `lane_fx_mix`: the mix with a lane switched out of each effect, sample for sample against that effect off (nothing
+  switched: the same samples);
 - `check`: every one of the 103 sounds on a lane (none silent), a preset by program change, CC routing by channel,
-  parameters read back, every choice named, MIDI clock at 120 BPM followed, the state round trip, a broken state
-  refused, writes applied with audio stopped, 16 busy lanes (load, activity);
+  parameters read back, every choice named, MIDI clock at 120 BPM followed, a lane switched out of the filter and
+  the reverb, the state round trip, a broken state refused, writes applied with audio stopped, 16 busy lanes, each
+  switched out of a different set of effects (load, activity);
 - `threads 8`: a real-time audio thread (192 frames every 4 ms at 48 kHz), a MIDI thread (notes, CCs, clock), the
   control thread (sounds, presets, the state, the dice); then the audio thread stalls and the control calls must
   still return.

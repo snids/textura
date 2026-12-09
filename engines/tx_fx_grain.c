@@ -662,6 +662,9 @@ TX_RAM TX_AUDIO_CODE void tx_fx_grain_end(tx_fx_grain_t *d, int32_t *L, int32_t 
     int32_t fq, dfq;                                    /* FEEDBACK's gain along the block (Q8 of Q15), its step */
     int dry;
     if (n > TX_BLOCK) n = TX_BLOCK;
+#ifdef TX_LANE_FX
+    d->gdry[0] = d->gdry[1] = 32768;
+#endif
     if (!d->on) return;                                 /* (MIX 0 and faded: begin left it off) */
     {
         int32_t sp = d->p[TX_GD_SPREAD], x2;
@@ -818,6 +821,9 @@ TX_RAM TX_AUDIO_CODE void tx_fx_grain_end(tx_fx_grain_t *d, int32_t *L, int32_t 
 #endif
     }
     TX_FAR(tx_fx_drywet)(L, R, e, sr, n, gc[0], gc[1], gs[0], gs[1], 2);   /* dry x its gain + the delay x the wet's (Q22 -> Q23) */
+#ifdef TX_LANE_FX
+    d->gdry[0] = gc[0]; d->gdry[1] = gc[1];
+#endif
     gd_wrn(d, sl, n);
     if (dry || !cw) d->gct = 4096;                      /* the make-up: the echo's level over the loop's (held while the
                                                          * loop is too quiet to tell), its share by FEEDBACK */

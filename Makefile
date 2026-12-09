@@ -476,7 +476,7 @@ PLUGIN_NICE  ?= nice -n 15
 # ---- the Android app's core (android/core): the plugin's bridge with one slot (TXP_SLOTS 1), the HQ build with 16 lanes,
 # under android/core/tx_android.c; built and tested on the host as the app builds it (android/app/src/main/cpp)
 AND      := build/android
-AND_DEFS := -DLN_HQ=1 -DSC_FREE_CNT=1 -DTX_MIX_SLOTS=16u -DTXP_SLOTS=1u -DAPP_VER='"android"'
+AND_DEFS := -DLN_HQ=1 -DSC_FREE_CNT=1 -DTX_LANE_FX=1 -DTX_MIX_SLOTS=16u -DTXP_SLOTS=1u -DAPP_VER='"android"'
 AND_FLAGS := -O2 -std=gnu11 -ffp-contract=off -fvisibility=hidden -Wall -Wno-unused-function -Wno-unused-variable
 AND_DEPS := $(wildcard android/core/*.c android/core/*.h android/core/test/*.c plugin/src/*.c plugin/src/*.h \
             firmware/src/*.c firmware/src/*.h web/web_hal.c) $(ENG_SRC) $(ENG_HDR)
@@ -489,7 +489,13 @@ $(AND)/txa_cli: $(AND_DEPS)
 	$(CC) $(AND_FLAGS) $(AND_DEFS) -Iplugin/src -Iengines -o $@ $(AND)/txa_cli.o $(AND)/tx_android.o plugin/src/bridge.c \
 	    plugin/src/coro/coro_arm64.S plugin/src/coro/coro_x86_64.S $(ENG_SRC) $(AND)/slot0.o -lm -lpthread
 
-android-core-test: $(AND)/txa_cli   ## the Android core: every sound, MIDI, clock, state, stopped audio; then threads
+$(AND)/lane_fx_mix: android/core/test/lane_fx_mix.c $(ENG_SRC) $(ENG_HDR)
+	@mkdir -p $(AND)
+	$(CC) $(AND_FLAGS) -Wextra -Werror $(AND_DEFS) -Iengines -c android/core/test/lane_fx_mix.c -o $(AND)/lane_fx_mix.o
+	$(CC) $(AND_FLAGS) -w $(AND_DEFS) -Iengines -o $@ $(AND)/lane_fx_mix.o $(ENG_SRC) -lm
+
+android-core-test: $(AND)/txa_cli $(AND)/lane_fx_mix   ## the Android core: every sound, MIDI, clock, state, stopped
+	$(AND)/lane_fx_mix                                     ## audio, each lane's effects; then threads
 	$(AND)/txa_cli check
 	$(AND)/txa_cli threads 8
 

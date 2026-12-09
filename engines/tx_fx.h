@@ -184,6 +184,9 @@ typedef struct {
     int32_t pw;                                  /* (the pre-delayed input's share in the line, gliding: Q15) */
     uint8_t sc;                                  /* (SYNC's compensation this block) */
 #endif
+#ifdef TX_LANE_FX
+    int32_t gdry[2];               /* (the last block's dry gains, its edges, Q15: tx_fx_delay_dry) */
+#endif
 } TX_LINE tx_fx_grain_t;   /* (TX_LINE: its own cache lines on the FM-1) */
 void tx_fx_grain_init(tx_fx_grain_t *d);
 void tx_fx_grain_param(tx_fx_grain_t *d, unsigned id, unsigned v);
@@ -291,8 +294,24 @@ typedef struct {
     uint8_t up;                    /* (measured room: blocks since the cap last rose) */
     uint8_t two;                   /* (the cost model) 1: the FM-1's two cores, the grains on the second: the cap is
                                     * every grain asked (the device trims them only on a busy block or on one core) */
+#ifdef TX_LANE_FX
+    struct {                       /* the lanes' own DRIVE and FILTER, a class of lanes each (tx_core_mix.h TX_LANE_FX:
+                                    * the class's bits, the effects it has off); their settings the mix's */
+        tx_fx_drive_t d[2];
+        tx_drv_shared_t sh;
+        tx_fx_mfilter_t f;
+        uint8_t ok;
+    } xc[16];
+    uint8_t dp[TX_DR_NP], fp[TX_MF_NP];   /* (the settings, for a class's first use) */
+#endif
 } tx_fx_t;
 void tx_fx_init(tx_fx_t *fx);
+#ifdef TX_LANE_FX
+TX_AUDIO_CODE void tx_fx_ins_cls(void *fx, unsigned c, int32_t *L, int32_t *R, unsigned n);   /* tx_mix_t.ins_cls */
+TX_AUDIO_CODE void tx_fx_delay(void *fx, int32_t *L, int32_t *R, unsigned n);       /* tx_mix_t.delay */
+TX_AUDIO_CODE void tx_fx_delay_dry(void *fx, int32_t *L, int32_t *R, unsigned n);   /* tx_mix_t.delay_dry: its last dry gain */
+TX_AUDIO_CODE void tx_fx_reverb(void *fx, int32_t *L, int32_t *R, unsigned n);      /* tx_mix_t.reverb */
+#endif
 TX_AUDIO_CODE void tx_fx_lane(void *fx, unsigned k, int32_t *x, unsigned n);          /* tx_mix_t.ins (no insert now:
                                                  * the lane untouched) */
 /* or on the core (0, 1) that renders the lane (the lanes on two cores): the same samples */

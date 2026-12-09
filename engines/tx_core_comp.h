@@ -90,6 +90,10 @@ typedef struct {
     uint8_t nr;                    /* control blocks the programme has stayed 3 dB under the fast envelope */
     uint8_t p[TX_CP_NP];           /* the controls */
     uint8_t on;                    /* the detector running (0: its envelopes restart from the next block) */
+#ifdef TX_LANE_FX
+    int32_t *gcap;                       /* (TX_LANE_FX) each sample's gain (Q14) written here too: the mix's class pairs
+                                          * take the same (0: none) */
+#endif
 } tx_comp_t;
 
 void tx_comp_init(tx_comp_t *c);                         /* the defaults, but off (COMP 0: the app switches it on) */

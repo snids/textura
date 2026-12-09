@@ -376,3 +376,90 @@ fun View.weight(w: Float, vertical: Boolean = false, marginDp: Int = 0): View {
     }
     return this
 }
+
+// One switch per lane in use, numbered and coloured like the lanes: lit, the lane goes through the effect; dark, it
+// passes it by. Rows of eight. Tap one to switch it.
+class LaneSwitches(context: Context, private val colourOf: (Int) -> Int = ::laneColour) : View(context) {
+    var count = 0
+        set(v) {
+            if (field != v) {
+                field = v
+                requestLayout()
+                invalidate()
+            }
+        }
+    var on = BooleanArray(16) { true }
+        private set
+    var onToggle: ((Int) -> Unit)? = null
+    private val density = resources.displayMetrics.density
+    private val box = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f * resources.displayMetrics.density
+    }
+    private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = FONT_BOLD
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11f, resources.displayMetrics)
+    }
+    private val rowH get() = 26 * density
+    private val gap get() = 3 * density
+
+    fun set(k: Int, v: Boolean) {
+        if (on[k] != v) {
+            on[k] = v
+            invalidate()
+        }
+    }
+
+    private fun rows() = if (count <= 8) 1 else 2
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val h = if (count == 0) 0 else (rows() * rowH + (rows() - 1) * gap).toInt()
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(h, heightMeasureSpec))
+    }
+
+    private fun cellW() = (width - gap * 7) / 8
+
+    override fun onDraw(canvas: Canvas) {
+        val w = cellW()
+        for (k in 0 until count) {
+            val x = (k % 8) * (w + gap)
+            val y = (k / 8) * (rowH + gap)
+            val c = colourOf(k)
+            val r = 3 * density
+            if (on[k]) {
+                box.color = c
+                canvas.drawRoundRect(x, y, x + w, y + rowH, r, r, box)
+            } else {
+                box.color = CONTROL
+                canvas.drawRoundRect(x, y, x + w, y + rowH, r, r, box)
+                edge.color = c
+                val h = edge.strokeWidth / 2
+                canvas.drawRoundRect(x + h, y + h, x + w - h, y + rowH - h, r, r, edge)
+            }
+            txt.color = if (on[k]) onFill(c) else TEXT_DIM
+            canvas.drawText("${k + 1}", x + w / 2, y + rowH / 2 - (txt.descent() + txt.ascent()) / 2, txt)
+        }
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_UP) {
+            val w = cellW()
+            val col = (e.x / (w + gap)).toInt()
+            val row = (e.y / (rowH + gap)).toInt()
+            val k = row * 8 + col
+            if (col in 0..7 && row >= 0 && k < count) {
+                set(k, !on[k])
+                onToggle?.invoke(k)
+            }
+            performClick()
+        }
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+}

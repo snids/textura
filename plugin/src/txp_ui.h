@@ -18,7 +18,9 @@
 
 /* the ids the window uses (params.c: lane k's scope is k for lanes 1 .. 4, 16 + k - 4 after; the globals' scope 4) */
 #define TXP_ID_LANE(k, i) (((uint32_t)(k) < 4u ? (uint32_t)(k) : 12u + (uint32_t)(k)) << 8 | (uint32_t)(i))
-enum { TXP_PL_SOUND = 0, TXP_PL_COUNT = 1, TXP_PL_ACTIVE = 2, TXP_PL_LEVEL = 3, TXP_PL_PAN = 4, TXP_PL_CARD0 = 8 };
+enum { TXP_PL_SOUND = 0, TXP_PL_COUNT = 1, TXP_PL_ACTIVE = 2, TXP_PL_LEVEL = 3, TXP_PL_PAN = 4, TXP_PL_CARD0 = 8,
+       TXP_PL_FXOFF = 50 };   /* (FXOFF: the app's, TX_LANE_FX: the bits of the lane's effects off, TXP_FXOFF_*) */
+enum { TXP_FXOFF_DRIVE = 1, TXP_FXOFF_FILTER = 2, TXP_FXOFF_DELAY = 4, TXP_FXOFF_REVERB = 8 };
 #define TXP_ID_LANES (4u << 8 | 81u)       /* LANES: the lanes in use - 1 (params.c PG_NLANE) */
 #define TXP_ID_GLOB(i) (4u << 8 | (uint32_t)(i))   /* a global (params.c PG_*) */
 enum { TXP_PG_SCNTEMPO = 37, TXP_PG_SCNFX = 38, TXP_PG_GAMOUNT = 56, TXP_PG_GTYPE, TXP_PG_GSHIFT, TXP_PG_SCALE,

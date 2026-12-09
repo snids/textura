@@ -141,6 +141,14 @@ TX_AUDIO_CODE void tx_mix_begin(tx_mix_t *m, unsigned n)
 {
     unsigned j;
     for (j = 0; j < n; j++) m->L[j] = m->R[j] = 0;
+#ifdef TX_LANE_FX
+    {
+        unsigned c;
+        m->touched = 0;
+        for (c = 1; c < 16u; c++)
+            if (m->live[c]) for (j = 0; j < n; j++) m->cb[c][0][j] = m->cb[c][1][j] = 0;
+    }
+#endif
 }
 
 /* tx_mix_add with the slot's gate shut or ramping (a muted lane), or its level not unity or ramping: the level (from
@@ -398,11 +406,60 @@ TX_RAM void tx_mix_add_bin(tx_mix_t *m, unsigned k, const int32_t *x, unsigned n
     if (i) m->bin[k].run = 0;
 }
 
+#ifdef TX_LANE_FX
+/* ---- TX_LANE_FX: each slot's effects (tx_core_mix.h) */
+static int32_t mix_q15(int32_t v, int32_t g) { return (v >> 15) * g + (int32_t)((((uint32_t)v & 32767u) * (uint32_t)g) >> 15); }
+static void mix_cls_open(tx_mix_t *m, unsigned c, unsigned n)   /* class c's pair, written this block */
+{
+    unsigned j;
+    if (!c || (m->touched >> c & 1u)) return;
+    if (!m->live[c]) for (j = 0; j < n; j++) m->cb[c][0][j] = m->cb[c][1][j] = 0;
+    m->touched |= (uint16_t)(1u << c);
+    m->live[c] = TX_MIX_LIVE;
+}
+/* the slot's pair (in L, R) into class c (0: the main pair, kept in sv): fade 1 rising across the block, -1 falling,
+ * 0 whole */
+static void mix_cls_put(tx_mix_t *m, unsigned c, unsigned n, int fade)
+{
+    int32_t *dl = c ? m->cb[c][0] : m->sv[0], *dr = c ? m->cb[c][1] : m->sv[1];
+    unsigned j;
+    mix_cls_open(m, c, n);
+    for (j = 0; j < n; j++) {
+        int32_t l = m->L[j], r = m->R[j];
+        if (fade) {
+            int32_t g = (int32_t)(((j + 1u) << 15) / n);
+            if (fade < 0) g = 32768 - g;
+            l = l > (1 << 28) ? (1 << 28) : l < -(1 << 28) ? -(1 << 28) : l;
+            r = r > (1 << 28) ? (1 << 28) : r < -(1 << 28) ? -(1 << 28) : r;
+            l = mix_q15(l, g); r = mix_q15(r, g);
+        }
+        dl[j] += l; dr[j] += r;
+    }
+}
+TX_AUDIO_CODE void tx_mix_add(tx_mix_t *m, unsigned k, const int32_t *x, unsigned n);
+static void mix_add_cls(tx_mix_t *m, unsigned k, const int32_t *x, unsigned n)
+{
+    unsigned j, c = m->cls[k], p = m->pcls[k];
+    for (j = 0; j < n; j++) { m->sv[0][j] = m->L[j]; m->sv[1][j] = m->R[j]; m->L[j] = m->R[j] = 0; }
+    m->in_cls = 1;
+    tx_mix_add(m, k, x, n);                                  /* (the slot alone, panned, in L, R) */
+    m->in_cls = 0;
+    if (c == p) mix_cls_put(m, c, n, 0);
+    else { mix_cls_put(m, c, n, 1); mix_cls_put(m, p, n, -1); }   /* (a change: crossfaded over the block) */
+    m->pcls[k] = (uint8_t)c;
+    for (j = 0; j < n; j++) { m->L[j] = m->sv[0][j]; m->R[j] = m->sv[1][j]; }
+}
+void tx_mix_lane_fx(tx_mix_t *m, unsigned k, unsigned off) { if (k < TX_MIX_SLOTS) m->cls[k] = (uint8_t)(off & 15u); }
+#endif
+
 TX_AUDIO_CODE void tx_mix_add(tx_mix_t *m, unsigned k, const int32_t *x, unsigned n)
 {
     unsigned j;
     int32_t gl, gr, pk, tg, gc, gt;
     if (k >= TX_MIX_SLOTS) return;
+#ifdef TX_LANE_FX
+    if (!m->in_cls && (m->cls[k] | m->pcls[k])) { mix_add_cls(m, k, x, n); return; }
+#endif
     if (m->hp | m->bin[k].run) {                             /* HEADPHONES (or gliding back): the slot's ears */
         tx_mix_to_t to;
         to.L = m->L; to.R = m->R; to.hb = m->hb;
@@ -448,14 +505,87 @@ TX_AUDIO_CODE void tx_mix_end(tx_mix_t *m, int32_t *L, int32_t *R, unsigned n)
     tx_mix_run(m, n, 0u);
     tx_mix_out(m, L, R, n);
 }
+static TX_AUDIO_CODE void mix_tail(tx_mix_t *m, unsigned n);
+#ifdef TX_LANE_FX
+static void mix_gain(int32_t *x, const int32_t *g, unsigned n)   /* the compressor's gains (Q14), as it applies them */
+{
+    unsigned j;
+    for (j = 0; j < n; j++) {
+        int32_t l = x[j];
+        l = l > (1 << 28) ? (1 << 28) : l < -(1 << 28) ? -(1 << 28) : l;
+        x[j] = (l >> 14) * g[j] + (int32_t)((((uint32_t)l & 16383u) * (uint32_t)g[j]) >> 14);
+    }
+}
+static void mix_acc(int32_t *d, const int32_t *x, unsigned n, int sign)
+{
+    unsigned j;
+    if (sign > 0) for (j = 0; j < n; j++) d[j] += x[j];
+    else for (j = 0; j < n; j++) d[j] -= x[j];
+}
+/* the mix with class pairs live: the compressor on the whole sum, its gain onto each pair; each pair's own DRIVE and
+ * FILTER; then the sends, by the delay's and the reverb's bits: both on (with the main pair) through the delay then the
+ * reverb; the delay off into the reverb alone; the reverb off through the delay alone (its dry part kept apart from
+ * what goes on to the reverb; its echoes go on); neither past both. (No CHAMBER: the app's mix has none) */
+static void mix_run_cls(tx_mix_t *m, unsigned n)
+{
+    unsigned c, j;
+    int has2 = 0;
+    uint16_t on = 0;
+    for (c = 1; c < 16u; c++) if (m->live[c]) on |= (uint16_t)(1u << c);
+    if (m->comp.p[TX_CP_ON] || m->comp.g != 16384) {
+        for (j = 0; j < n; j++) { m->sv[0][j] = m->L[j]; m->sv[1][j] = m->R[j]; }
+        for (c = 1; c < 16u; c++) if (on >> c & 1u) { mix_acc(m->sv[0], m->cb[c][0], n, 1); mix_acc(m->sv[1], m->cb[c][1], n, 1); }
+        m->comp.gcap = m->gcap;
+        TX_FAR(tx_comp_process)(&m->comp, m->sv[0], m->sv[1], n);
+        m->comp.gcap = 0;
+        mix_gain(m->L, m->gcap, n); mix_gain(m->R, m->gcap, n);
+        for (c = 1; c < 16u; c++) if (on >> c & 1u) { mix_gain(m->cb[c][0], m->gcap, n); mix_gain(m->cb[c][1], m->gcap, n); }
+    }
+    if (m->pre) m->pre(m->fx, m->L, m->R, n);                /* the main pair's DRIVE and FILTER */
+    for (c = 1; c < 16u; c++)                                /* each class's own (those it has on) */
+        if ((on >> c & 1u) && (c & 3u) != 3u && m->ins_cls) m->ins_cls(m->fx, c, m->cb[c][0], m->cb[c][1], n);
+    for (j = 0; j < n; j++) m->sv[0][j] = m->sv[1][j] = m->s1[0][j] = m->s1[1][j] = m->s3[0][j] = m->s3[1][j] = 0;
+    for (c = 1; c < 16u; c++) {
+        int32_t *dl, *dr;
+        if (!(on >> c & 1u)) continue;
+        switch (c >> 2) {
+        case 0: dl = m->L; dr = m->R; break;                 /* both sends on */
+        case 1: dl = m->s1[0]; dr = m->s1[1]; break;         /* the delay off */
+        case 2: dl = m->sv[0]; dr = m->sv[1]; has2 = 1; break;   /* the reverb off */
+        default: dl = m->s3[0]; dr = m->s3[1]; break;        /* neither */
+        }
+        mix_acc(dl, m->cb[c][0], n, 1); mix_acc(dr, m->cb[c][1], n, 1);
+    }
+    if (m->delay) {
+        if (has2) { mix_acc(m->L, m->sv[0], n, 1); mix_acc(m->R, m->sv[1], n, 1); }
+        m->delay(m->fx, m->L, m->R, n);
+        if (has2) {                                          /* its dry part: not the reverb's */
+            m->delay_dry(m->fx, m->sv[0], m->sv[1], n);
+            mix_acc(m->L, m->sv[0], n, -1); mix_acc(m->R, m->sv[1], n, -1);
+        }
+    }
+    mix_acc(m->L, m->s1[0], n, 1); mix_acc(m->R, m->s1[1], n, 1);
+    if (m->reverb) m->reverb(m->fx, m->L, m->R, n);
+    mix_acc(m->L, m->s3[0], n, 1); mix_acc(m->R, m->s3[1], n, 1);
+    if (has2) { mix_acc(m->L, m->sv[0], n, 1); mix_acc(m->R, m->sv[1], n, 1); }
+    for (c = 1; c < 16u; c++) if ((on >> c & 1u) && !(m->touched >> c & 1u)) m->live[c]--;   /* (empty: its tails) */
+    mix_tail(m, n);
+}
+#endif
 TX_AUDIO_CODE void tx_mix_run(tx_mix_t *m, unsigned n, unsigned c)
 {
     unsigned j;
-    int32_t pk = 0;
     void (*pre)(void *, int32_t *, int32_t *, unsigned) = c ? m->pre1 : m->pre;
     void (*bus)(void *, int32_t *, int32_t *, unsigned) = c ? m->bus1 : m->bus;
 #ifdef DINGHY_HOST
     tx_st_n = 0;
+#endif
+#ifdef TX_LANE_FX
+    if (!c) {
+        unsigned k;
+        for (k = 1; k < 16u && !m->live[k]; k++) {}
+        if (k < 16u) { mix_run_cls(m, n); return; }
+    }
 #endif
     TX_STAGE(TX_ST_COMP);
     TX_FAR(tx_comp_process)(&m->comp, m->L, m->R, n);        /* the compressor, the first effect, as Frodhes (off:
@@ -468,6 +598,12 @@ TX_AUDIO_CODE void tx_mix_run(tx_mix_t *m, unsigned n, unsigned c)
         for (j = 0; j < n; j++) { int32_t w = m->mid[j] - m->blk[j]; m->L[j] += w; m->R[j] += w; }
     }
     if (bus) bus(m->fx, m->L, m->R, n);                      /* the bus effects (the grain delay, the reverb) */
+    mix_tail(m, n);
+}
+static TX_AUDIO_CODE void mix_tail(tx_mix_t *m, unsigned n)   /* the M/S and the limiter */
+{
+    unsigned j;
+    int32_t pk = 0;
     TX_STAGE(TX_ST_MS);
     TX_FAR(tx_ms_process)(&m->ms, m->L, m->R, n);            /* the M/S, the last effect: the whole mix's middle and
                                                               * sides, the reverb's tail with them; before the limiter,

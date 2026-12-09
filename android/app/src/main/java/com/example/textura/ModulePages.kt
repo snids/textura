@@ -53,14 +53,51 @@ open class ColumnsPage(context: Context) : LinearLayout(context) {
     open fun show() = panels.forEach { it.show() }
 }
 
+// EFFECTS: under the DRIVE, the FILTER, the GRAIN DELAY and the REVERB, a switch per lane in use (on at first): a lane
+// switched off passes that effect by (the delay and the reverb: heard dry; the delay's echoes still go on to the
+// reverb). The compressor and the M/S stay on the whole mix.
 @SuppressLint("ViewConstructor")
 class EffectsPage(context: Context) : ColumnsPage(context) {
+    private class Switches(val bit: Int, val view: LaneSwitches)
+    private val switches = ArrayList<Switches>()
+    private val held = LongArray(TexturaBridge.LANES)   // (a lane just switched: its snapshot may still be the old one)
+
     init {
         val fx = SAND
-        column(1f, panel("Compressor", colour = fx), panel("Drive", colour = fx))
-        column(1f, panel("Filter", colour = fx), panel("M/S", colour = fx), panel("Output", "OUTPUT (BINAURAL)", fx))
-        column(1f, panel("Grain delay", "GRAIN DELAY", fx))
-        column(1f, panel("Reverb", colour = fx), panel("Groove", colour = SKY))
+        column(1f, panel("Compressor", colour = fx), lanes(panel("Drive", colour = fx), TexturaBridge.FXOFF_DRIVE))
+        column(1f, lanes(panel("Filter", colour = fx), TexturaBridge.FXOFF_FILTER), panel("M/S", colour = fx),
+            panel("Output", "OUTPUT (BINAURAL)", fx))
+        column(1f, lanes(panel("Grain delay", "GRAIN DELAY", fx), TexturaBridge.FXOFF_DELAY))
+        column(1f, lanes(panel("Reverb", colour = fx), TexturaBridge.FXOFF_REVERB), panel("Groove", colour = SKY))
+    }
+
+    private fun lanes(p: ModulePanel, bit: Int): ModulePanel {
+        val v = LaneSwitches(context)
+        p.addView(context.text("LANES", 12f, TEXT_DIM).apply { setPadding(0, context.dp(8), 0, context.dp(4)) })
+        p.addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        v.onToggle = { k ->
+            val id = TexturaBridge.laneId(k, TexturaBridge.PL_FXOFF)
+            var off = 0
+            for (s in switches) if (!s.view.on[k]) off = off or s.bit
+            TexturaBridge.param(id, off)
+            held[k] = android.os.SystemClock.uptimeMillis()
+        }
+        switches.add(Switches(bit, v))
+        return p
+    }
+
+    override fun show() {
+        super.show()
+        val n = Synth.nlane
+        val now = android.os.SystemClock.uptimeMillis()
+        for (s in switches) {
+            s.view.count = n
+            for (k in 0 until n) {
+                if (now - held[k] < 400) continue
+                val off = Synth.value(TexturaBridge.laneId(k, TexturaBridge.PL_FXOFF))
+                s.view.set(k, off and s.bit == 0)
+            }
+        }
     }
 }
 

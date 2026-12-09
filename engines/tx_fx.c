@@ -535,6 +535,11 @@ void tx_fx_init(tx_fx_t *fx)
     fx->room_us = -1;
     fx->up = 0;
     fx->two = 0;
+#ifdef TX_LANE_FX
+    for (k = 0; k < 16u; k++) fx->xc[k].ok = 0;
+    for (k = 0; k < TX_DR_NP; k++) fx->dp[k] = (uint8_t)tx_fx_drive_params[k].def;
+    for (k = 0; k < TX_MF_NP; k++) fx->fp[k] = (uint8_t)tx_fx_mfilter_params[k].def;
+#endif
 }
 TX_AUDIO_CODE void tx_fx_lane(void *u, unsigned k, int32_t *x, unsigned n) { (void)u; (void)k; (void)x; (void)n; }
 TX_AUDIO_CODE void tx_fx_lane_run(void *u, unsigned k, int32_t *x, unsigned n, unsigned core)
@@ -545,10 +550,64 @@ uint32_t tx_fx_lane_us(const tx_fx_t *fx, unsigned k) { (void)fx; (void)k; retur
 /* the mix's DRIVE: one set of settings on the pair */
 void tx_fx_drive_set(tx_fx_t *fx, unsigned id, unsigned v)
 {
+#ifdef TX_LANE_FX
+    unsigned c;
+    if (id >= TX_FX_MF_ID && id - TX_FX_MF_ID < TX_MF_NP) fx->fp[id - TX_FX_MF_ID] = (uint8_t)v;
+    else if (id < TX_DR_NP) fx->dp[id] = (uint8_t)v;
+    for (c = 1; c < 16u; c++) {                         /* (the classes in use: the same settings) */
+        if (!fx->xc[c].ok) continue;
+        if (id >= TX_FX_MF_ID) tx_fx_mfilter_param(&fx->xc[c].f, id - TX_FX_MF_ID, v);
+        else { tx_fx_drive_param(&fx->xc[c].d[0], id, v); tx_fx_drive_param(&fx->xc[c].d[1], id, v); }
+    }
+#endif
     if (id >= TX_FX_MF_ID) { tx_fx_mfilter_param(&fx->mf, id - TX_FX_MF_ID, v); return; }   /* (the FILTER after it) */
     tx_fx_drive_param(&fx->drive[0], id, v);
     tx_fx_drive_param(&fx->drive[1], id, v);
 }
+#ifdef TX_LANE_FX
+static void xc_open(tx_fx_t *fx, unsigned c)            /* a class's first use: its own pair and FILTER, as the mix's */
+{
+    unsigned k;
+    tx_fx_drive_shared_init(&fx->xc[c].sh);
+    for (k = 0; k < 2u; k++) { tx_fx_drive_init(&fx->xc[c].d[k]); tx_fx_drive_share(&fx->xc[c].d[k], &fx->xc[c].sh); }
+    tx_fx_drive_pair(&fx->xc[c].d[1], &fx->xc[c].d[0]);
+    tx_fx_mfilter_init(&fx->xc[c].f);
+    for (k = 0; k < TX_DR_NP; k++) { tx_fx_drive_param(&fx->xc[c].d[0], k, fx->dp[k]); tx_fx_drive_param(&fx->xc[c].d[1], k, fx->dp[k]); }
+    for (k = 0; k < TX_MF_NP; k++) tx_fx_mfilter_param(&fx->xc[c].f, k, fx->fp[k]);
+    fx->xc[c].ok = 1;
+}
+TX_AUDIO_CODE void tx_fx_ins_cls(void *u, unsigned c, int32_t *L, int32_t *R, unsigned n)
+{
+    tx_fx_t *fx = (tx_fx_t *)u;
+    tx_fx_drive_t *d;
+    if (c >= 16u || (c & 3u) == 3u) return;
+    if (!fx->xc[c].ok) xc_open(fx, c);
+    d = fx->xc[c].d;
+    if (!(c & 1u) && (d[0].on || d[0].p[TX_DR_AMOUNT] || d[1].on)) {   /* its DRIVE (both sides here: one core) */
+        tx_fx_drive_prep(&d[0]); tx_fx_drive_prep(&d[1]);
+        tx_fx_drive_run(&d[0], L, n, 0);
+        tx_fx_drive_run(&d[1], R, n, 0);
+    }
+    if (!(c & 2u)) tx_fx_mfilter_process(&fx->xc[c].f, L, R, n);   /* its FILTER */
+}
+TX_AUDIO_CODE void tx_fx_delay(void *u, int32_t *L, int32_t *R, unsigned n)
+{
+    tx_fx_t *fx = (tx_fx_t *)u;
+    TX_STAGE(TX_ST_GRAIN);
+    tx_fx_grain_end(&fx->gd, L, R, n);
+}
+TX_AUDIO_CODE void tx_fx_delay_dry(void *u, int32_t *L, int32_t *R, unsigned n)
+{
+    tx_fx_t *fx = (tx_fx_t *)u;
+    tx_fx_drywet(L, R, 0, 0, n, fx->gd.gdry[0], fx->gd.gdry[1], 0, 0, 0);
+}
+TX_AUDIO_CODE void tx_fx_reverb(void *u, int32_t *L, int32_t *R, unsigned n)
+{
+    tx_fx_t *fx = (tx_fx_t *)u;
+    TX_STAGE(TX_ST_REVERB);
+    tx_fx_reverb_process(&fx->rev, L, R, n);
+}
+#endif
 /* the pair's R on the other core (the reverb's hooks, rev.par), or here (a lost job): in XIP either way */
 static void drv_job1(void *a) { tx_fx_t *fx = (tx_fx_t *)a; TX_FAR(tx_fx_drive_run)(&fx->drive[1], fx->dr_x, fx->dr_n, fx->scr1); }
 static void drv_job0(void *a) { tx_fx_t *fx = (tx_fx_t *)a; TX_FAR(tx_fx_drive_run)(&fx->drive[1], fx->dr_x, fx->dr_n, fx->scr1); }

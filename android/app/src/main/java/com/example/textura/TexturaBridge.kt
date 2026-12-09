@@ -43,6 +43,11 @@ object TexturaBridge {
     const val PL_LEVEL = 3
     const val PL_PAN = 4
     const val PL_CARD0 = 8
+    const val PL_FXOFF = 50   // the lane's effects off: bits DRIVE 1, FILTER 2, DELAY 4, REVERB 8
+    const val FXOFF_DRIVE = 1
+    const val FXOFF_FILTER = 2
+    const val FXOFF_DELAY = 4
+    const val FXOFF_REVERB = 8
     fun laneId(lane: Int, i: Int): Int = ((if (lane < 4) lane else 12 + lane) shl 8) or i
     fun globalId(i: Int): Int = (4 shl 8) or i
     val ID_LANES = globalId(81)      // lanes in use - 1

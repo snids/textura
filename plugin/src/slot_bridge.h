@@ -217,6 +217,9 @@ static void sb_tab_make(void)
         }
         sb_tab_add(PID(s, PL_GPART), (uint32_t)p_hi(PID(s, PL_GPART)), 0, 1, mod, pfx, "GROOVE PART");
         sb_tab_add(PID(s, PL_GCYC), (uint32_t)p_hi(PID(s, PL_GCYC)), 0, 1, mod, pfx, "GROOVE CYCLE");
+#ifdef TX_LANE_FX
+        sb_tab_add(PID(s, PL_FXOFF), 15u, 0, 0, mod, pfx, "EFFECTS OFF");
+#endif
     }
     for (i = 0; i < PGX_LANE; i++) {    /* (params.c p_gx: a global index from PGX_LANE up would find a lane's
                                          * GROOVE PART / CYCLE, and p_set would write past pv_glob) */
@@ -307,7 +310,7 @@ static int32_t sb_value(const txp_param_t *p)   /* a host parameter's value now 
     int32_t v, h;
     if (p->id == TXP_ID_PRESET) return sbx.last_fact;
     if (p->id == TXP_ID_KEYS) return sbx.keys;
-    if (P_IS_LANE(P_SCOPE(p->id)) && P_IDX(p->id) != PL_GPART && P_IDX(p->id) != PL_GCYC && sc.snd[P_LANE_OF(P_SCOPE(p->id))] < 0)
+    if (P_IS_LANE(P_SCOPE(p->id)) && P_IDX(p->id) != PL_GPART && P_IDX(p->id) != PL_GCYC && P_IDX(p->id) != PL_FXOFF && sc.snd[P_LANE_OF(P_SCOPE(p->id))] < 0)
         return P_IDX(p->id) == PL_PAN ? 64 : P_IDX(p->id) == PL_LEVEL ? 100 : 0;   /* an empty lane: what it plays, nothing
                                           * (its pan and cards of before are no part of a scene: a state loaded into another
                                           * instance would read others) */
@@ -558,7 +561,7 @@ static void sb_publish(void)
             sbx.ptx_v[i] = (int16_t)v;
             t[0] = 0;
             if (p->id >= TXP_ID_OWN0) { if (sb_text(p->id, v, t, sizeof t)) snprintf(t, sizeof t, "%d", (int)v); }
-            else if (P_IS_LANE(P_SCOPE(p->id)) && P_IDX(p->id) != PL_GPART && P_IDX(p->id) != PL_GCYC && sc.snd[P_LANE_OF(P_SCOPE(p->id))] < 0) {}
+            else if (P_IS_LANE(P_SCOPE(p->id)) && P_IDX(p->id) != PL_GPART && P_IDX(p->id) != PL_GCYC && P_IDX(p->id) != PL_FXOFF && sc.snd[P_LANE_OF(P_SCOPE(p->id))] < 0) {}
             else if (p_valid(p->id)) {
                 un = p_text(p->id, t);
                 if (un) { size_t n = strlen(t); snprintf(t + n, sizeof t - n, " %s", un); }
