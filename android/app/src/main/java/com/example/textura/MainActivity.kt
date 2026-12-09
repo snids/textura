@@ -5,7 +5,6 @@
 // whatever changes a setting (the screen, MIDI, a preset, the dice) shows within a tenth of a second.
 package com.example.textura
 
-import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -107,7 +106,7 @@ class MainActivity : AppCompatActivity() {
     private fun buildScreen(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF0E0E0E.toInt())
+            setBackgroundColor(BACKGROUND)
         }
         root.addView(buildTopBar())
         val frame = FrameLayout(this)
@@ -127,7 +126,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        top.addView(text("TEXTURA", 20f, Color.WHITE, bold = true).apply { setPadding(dp(2), 0, dp(14), 0) })
+        top.addView(text("TEXTURA", 20f, TEXT, bold = true).apply { setPadding(dp(2), 0, dp(14), 0) })
         tabs = listOf("LANES", "EFFECTS", "MOVEMENT", "PRESETS", "SETUP").mapIndexed { i, name -> button(name, 14f) { showPage(i) } }
         tabs.forEach { t ->
             top.addView(t, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(5) })
@@ -137,7 +136,7 @@ class MainActivity : AppCompatActivity() {
         val mid = FrameLayout(this)
         val presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         presetRow.addView(button("◀", 14f) { step(-1) })
-        presetName = text("", 15f, Color.WHITE, bold = true).apply { gravity = Gravity.CENTER; setPadding(dp(8), 0, dp(8), 0) }
+        presetName = text("", 15f, TEXT, bold = true).apply { gravity = Gravity.CENTER; setPadding(dp(8), 0, dp(8), 0) }
         presetName.setOnClickListener { showPage(3) }
         presetRow.addView(presetName, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         presetRow.addView(button("▶", 14f) { step(1) })
@@ -146,8 +145,8 @@ class MainActivity : AppCompatActivity() {
         mid.addView(readout, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         top.addView(mid, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(8), 0, dp(8), 0) })
 
-        playAll = ToggleButton(this, "PLAY ALL", 0xFF60D060.toInt()).apply { setOnClickListener { TexturaBridge.event(TexturaBridge.EV_REC, 0, 0) } }
-        muteAll = ToggleButton(this, "MUTE ALL", 0xFFFF6060.toInt()).apply { setOnClickListener { TexturaBridge.event(TexturaBridge.EV_MUTEALL, 0, 0) } }
+        playAll = ToggleButton(this, "PLAY ALL", ACCENT).apply { setOnClickListener { TexturaBridge.event(TexturaBridge.EV_REC, 0, 0) } }
+        muteAll = ToggleButton(this, "MUTE ALL", MUTED).apply { setOnClickListener { TexturaBridge.event(TexturaBridge.EV_MUTEALL, 0, 0) } }
         val random = button("RANDOM", 13f) {
             TexturaBridge.event(TexturaBridge.EV_DICE, TexturaBridge.DICE_ALL or 15, (System.nanoTime() and 0x7FFFFFFF).toInt())
         }
@@ -155,7 +154,7 @@ class MainActivity : AppCompatActivity() {
         for (b in listOf<View>(playAll, muteAll, random, undo)) {
             top.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(5) })
         }
-        outMeter = Meter(this, Color.WHITE)
+        outMeter = Meter(this, TEXT)
         top.addView(outMeter, LinearLayout.LayoutParams(dp(70), dp(8)).apply { marginStart = dp(4) })
         top.addView(button("ALL OFF", 13f) { TexturaBridge.allOff() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
         return top
@@ -167,8 +166,8 @@ class MainActivity : AppCompatActivity() {
         page = n
         pages.forEachIndexed { i, v -> v.visibility = if (i == n) View.VISIBLE else View.GONE }
         tabs.forEachIndexed { i, t ->
-            t.background = rounded(if (n == i) Color.WHITE else CONTROL, dp(4).toFloat())
-            t.setTextColor(if (n == i) Color.BLACK else Color.WHITE)
+            t.background = rounded(if (n == i) SELECTED else CONTROL, dp(4).toFloat())
+            t.setTextColor(if (n == i) BACKGROUND else TEXT)
         }
         if (Synth.rev >= -1) showAll()
     }

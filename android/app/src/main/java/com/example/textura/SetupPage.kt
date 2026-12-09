@@ -6,7 +6,6 @@ package com.example.textura
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -14,14 +13,14 @@ import android.widget.TextView
 
 @SuppressLint("ViewConstructor")
 class SetupPage(context: Context) : ColumnsPage(context) {
-    private val tempo = context.text("", 22f, Color.WHITE, bold = true)
+    private val tempo = context.text("", 22f, TEXT, bold = true)
     private val clock = context.text("", 12f, TEXT_DIM)
-    private val audio = context.text("", 13f, Color.LTGRAY)
-    private val load = context.text("", 13f, Color.LTGRAY)
-    private val ports = context.text("", 13f, Color.LTGRAY).apply { maxLines = 4 }
-    private val last = context.text("", 13f, Color.LTGRAY)
+    private val audio = context.text("", 13f, TEXT_SOFT)
+    private val load = context.text("", 13f, TEXT_SOFT)
+    private val ports = context.text("", 13f, TEXT_SOFT).apply { maxLines = 4 }
+    private val last = context.text("", 13f, TEXT_SOFT)
     private val lights = (1..16).map { ch ->
-        context.text("$ch", 12f, Color.BLACK, bold = true).apply {
+        context.text("$ch", 12f, BACKGROUND, bold = true).apply {
             gravity = Gravity.CENTER
             background = rounded(CONTROL, context.dp(3).toFloat())
         }
@@ -33,15 +32,15 @@ class SetupPage(context: Context) : ColumnsPage(context) {
         val midiParams = Params.module("MIDI")
         val lanesCh = midiParams.filter { it.name.startsWith("MIDI LANE") }
         val others = midiParams.filter { !it.name.startsWith("MIDI LANE") }
-        val midi = ModulePanel(context, "MIDI IN", others, 0xFF7FD4FF.toInt(), 140)
-        val chans = ModulePanel(context, "LANE CHANNELS", lanesCh, 0xFF7FD4FF.toInt(), 140)
+        val midi = ModulePanel(context, "MIDI IN", others, SKY, 140)
+        val chans = ModulePanel(context, "LANE CHANNELS", lanesCh, SKY, 140)
         column(1f, chans)
-        column(1f, midi, panel("Keys", "KEYS (PLAY MODE AND SCALE)", 0xFFB0E57C.toInt()), tempoPanel())
+        column(1f, midi, panel("Keys", "KEYS (PLAY MODE AND SCALE)", LEAF), tempoPanel())
         column(1f, monitorPanel())
     }
 
     private fun tempoPanel(): View {
-        val p = context.panel("TEMPO", 0xFFFFB347.toInt())
+        val p = context.panel("TEMPO", SAND)
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         row.addView(context.button("−", 16f) { nudge(-10) })
         row.addView(tempo.apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -57,7 +56,7 @@ class SetupPage(context: Context) : ColumnsPage(context) {
     }
 
     private fun monitorPanel(): View {
-        val p = context.panel("MONITOR", Color.WHITE)
+        val p = context.panel("MONITOR", TEXT)
         p.addView(audio)
         p.addView(load)
         p.addView(context.text("MIDI IN", 12f, TEXT_DIM, bold = true).apply { setPadding(0, context.dp(8), 0, context.dp(2)) })
@@ -109,7 +108,7 @@ class SetupPage(context: Context) : ColumnsPage(context) {
             if (on != lit[ch - 1]) {
                 lit[ch - 1] = on
                 lights[ch - 1].background = rounded(if (on) laneColour(ch - 1) else CONTROL, context.dp(3).toFloat())
-                lights[ch - 1].setTextColor(if (on) Color.BLACK else TEXT_DIM)
+                lights[ch - 1].setTextColor(if (on) BACKGROUND else TEXT_DIM)
             }
         }
     }

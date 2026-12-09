@@ -43,7 +43,7 @@ class Fader @JvmOverloads constructor(
 
     var defaultValue: Float = 0f
 
-    var accentColor: Int = 0xFF3FC6CF.toInt()
+    var accentColor: Int = SEA
         set(c) {
             field = c
             fillPaint.color = c
@@ -58,9 +58,9 @@ class Fader @JvmOverloads constructor(
     var onTouchChanged: ((Boolean) -> Unit)? = null
 
     private val density = resources.displayMetrics.density
-    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF262626.toInt() }
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF3FC6CF.toInt() }
-    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF808080.toInt() }
+    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TRACK }
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SEA }
+    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = STONE }
     private val stripRect = RectF()
     private val fillRect = RectF()
 

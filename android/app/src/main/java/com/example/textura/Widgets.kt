@@ -5,7 +5,6 @@ package com.example.textura
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -19,18 +18,34 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import kotlin.math.roundToInt
 
-const val TEXT_DIM = 0xFF9A9A9A.toInt()
-const val PANEL = 0xFF1C1C1C.toInt()
-const val CONTROL = 0xFF2C2C2C.toInt()
-const val ACCENT = 0xFFE0442A.toInt()      // what is on, what plays, the selected lane's mark
-const val ACCENT_HELD = 0xFFFFD84A.toInt()
+// The palette: nature's colours only (greens, blues, browns, greys), from lichen to deep water and from bark to moss.
+const val BACKGROUND = 0xFF12160F.toInt()  // night forest floor
+const val PANEL = 0xFF1B2018.toInt()
+const val CONTROL = 0xFF2B3226.toInt()
+const val EDGE = 0xFF343B2E.toInt()
+const val TRACK = 0xFF252B21.toInt()
+const val TEXT = 0xFFE9ECDD.toInt()        // pale lichen
+const val TEXT_SOFT = 0xFFC8CCBC.toInt()
+const val TEXT_DIM = 0xFF9EA393.toInt()
+const val SELECTED = 0xFFE0EA9C.toInt()    // a chosen page, bank or preset (dark text on it)
+const val ACCENT = 0xFF9FD38E.toInt()      // what is on, what plays, the selected lane's mark: new leaf
+const val ACCENT_HELD = 0xFFD9C48A.toInt() // dry grass
+const val MUTED = 0xFFC07A45.toInt()       // rust
+const val LEAF = 0xFFA7D697.toInt()
+const val MOSS = 0xFF89C597.toInt()
+const val SEA = 0xFF6DB19A.toInt()
+const val SKY = 0xFF7FB8D6.toInt()
+const val LAKE = 0xFF569EA4.toInt()
+const val SAND = 0xFFC9A877.toInt()
+const val BARK = 0xFFA3876A.toInt()
+const val STONE = 0xFF9E9E92.toInt()
 
-// One colour per lane.
+// One colour per lane: green, blue, brown and grey in turn, so neighbours differ.
 val LANE_COLOURS = intArrayOf(
-    0xFF7FD4FF.toInt(), 0xFFFFB347.toInt(), 0xFFB0E57C.toInt(), 0xFFFF7F9F.toInt(),
-    0xFFC9A7FF.toInt(), 0xFFFFE066.toInt(), 0xFF5CE0C6.toInt(), 0xFFFF9A6B.toInt(),
-    0xFF8FB8FF.toInt(), 0xFFE6A1E6.toInt(), 0xFF9BE09B.toInt(), 0xFFF2C38F.toInt(),
-    0xFF66D9EF.toInt(), 0xFFFF8080.toInt(), 0xFFD4E157.toInt(), 0xFFBCAAA4.toInt()
+    0xFF89C597.toInt(), 0xFF7FB8D6.toInt(), 0xFFC9A877.toInt(), 0xFFB5AE94.toInt(),
+    0xFFC0E19B.toInt(), 0xFF569EA4.toInt(), 0xFFA3876A.toInt(), 0xFFC3C7AE.toInt(),
+    0xFF6DB19A.toInt(), 0xFF8FA9D0.toInt(), 0xFFD2B48C.toInt(), 0xFF9E9E92.toInt(),
+    0xFFA3AD87.toInt(), 0xFF5A8FB8.toInt(), 0xFFB08A60.toInt(), 0xFF7E8C78.toInt()
 )
 
 fun laneColour(k: Int): Int = LANE_COLOURS[k.mod(LANE_COLOURS.size)]
@@ -41,7 +56,7 @@ val FONT_BOLD: Typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
 
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
 
-fun Context.text(s: String, sizeSp: Float = 13f, colour: Int = Color.LTGRAY, bold: Boolean = false): TextView =
+fun Context.text(s: String, sizeSp: Float = 13f, colour: Int = TEXT_SOFT, bold: Boolean = false): TextView =
     TextView(this).apply {
         text = s
         textSize = sizeSp
@@ -74,7 +89,7 @@ class ChoiceButton(context: Context, sizeSp: Float = 14f) : TextView(context) {
     init {
         textSize = sizeSp
         typeface = FONT
-        setTextColor(Color.WHITE)
+        setTextColor(TEXT)
         isSingleLine = true
         ellipsize = TextUtils.TruncateAt.END
         gravity = Gravity.CENTER_VERTICAL
@@ -108,7 +123,7 @@ class ToggleButton(context: Context, label: String, private val onColour: Int = 
             if (field == v && background != null) return
             field = v
             background = rounded(if (v) onColour else CONTROL, context.dp(4).toFloat())
-            setTextColor(if (v) Color.BLACK else Color.WHITE)
+            setTextColor(if (v) BACKGROUND else TEXT)
         }
 
     init {
@@ -129,7 +144,7 @@ fun Context.button(label: String, sizeSp: Float = 14f, onClick: () -> Unit): Tex
         gravity = Gravity.CENTER
         typeface = FONT_BOLD
         maxLines = 1
-        setTextColor(Color.WHITE)
+        setTextColor(TEXT)
         setPadding(dp(10), dp(6), dp(10), dp(6))
         background = rounded(CONTROL, dp(4).toFloat())
         setOnClickListener { onClick() }
@@ -251,12 +266,12 @@ class StepRow(context: Context, private val labels: List<String>, private var co
         for (i in 0 until n) {
             val x = i * (w + gap)
             box.color = when {
-                i == 0 && value == 0 -> 0xFF555555.toInt()
+                i == 0 && value == 0 -> 0xFF4A5244.toInt()
                 i in 1..value -> colour
                 else -> CONTROL
             }
             canvas.drawRoundRect(x, 0f, x + w, height.toFloat(), 3 * density, 3 * density, box)
-            txt.color = if (i in 1..value) Color.BLACK else if (i == value) Color.WHITE else TEXT_DIM
+            txt.color = if (i in 1..value) BACKGROUND else if (i == value) TEXT else TEXT_DIM
             canvas.drawText(labels[i], x + w / 2, height / 2 - (txt.descent() + txt.ascent()) / 2, txt)
         }
     }
@@ -309,7 +324,7 @@ class Meter(context: Context, private var colour: Int) : View(context) {
 }
 
 // A titled panel.
-fun Context.panel(title: String, colour: Int = Color.WHITE): LinearLayout =
+fun Context.panel(title: String, colour: Int = TEXT): LinearLayout =
     LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = rounded(PANEL, dp(6).toFloat())

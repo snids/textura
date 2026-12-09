@@ -24,3 +24,6 @@ See `android/README.md` (Testing checklist). Report load and peak (SETUP) with 1
 - 2026-12-09: first version. Core over the plugin's bridge (`android/core`, `make android-core-test`), Oboe + JNI,
   MIDI device service, controllers, MIDI clock passed to the app's follower, state file; pages LANES, EFFECTS,
   MOVEMENT, PRESETS, SETUP · MONITOR. Kotlin type-checked and JNI names diffed in the cloud session; Gradle not run.
+- 2026-12-09: minSdk 28 (aligned_alloc). LANES six a screen, names in full, header buttons centred.
+- 2026-12-09: nature palette (greens, blues, browns, greys; `Widgets.kt` holds it) in the app and the icon; PRESETS'
+  eleven categories share the page's width (the last one was half off the screen).

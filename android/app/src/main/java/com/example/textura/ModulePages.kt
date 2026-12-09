@@ -7,7 +7,6 @@ package com.example.textura
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -48,7 +47,7 @@ open class ColumnsPage(context: Context) : LinearLayout(context) {
         addView(scroll, LayoutParams(0, LayoutParams.MATCH_PARENT, weight).apply { setMargins(context.dp(3), 0, context.dp(3), 0) })
     }
 
-    protected fun panel(module: String, title: String = module.uppercase(), colour: Int = Color.WHITE): ModulePanel =
+    protected fun panel(module: String, title: String = module.uppercase(), colour: Int = TEXT): ModulePanel =
         ModulePanel(context, title, Params.module(module), colour)
 
     open fun show() = panels.forEach { it.show() }
@@ -57,18 +56,18 @@ open class ColumnsPage(context: Context) : LinearLayout(context) {
 @SuppressLint("ViewConstructor")
 class EffectsPage(context: Context) : ColumnsPage(context) {
     init {
-        val fx = 0xFFFFB347.toInt()
+        val fx = SAND
         column(1f, panel("Compressor", colour = fx), panel("Drive", colour = fx))
         column(1f, panel("Filter", colour = fx), panel("M/S", colour = fx), panel("Output", "OUTPUT (BINAURAL)", fx))
         column(1f, panel("Grain delay", "GRAIN DELAY", fx))
-        column(1f, panel("Reverb", colour = fx), panel("Groove", colour = 0xFF7FD4FF.toInt()))
+        column(1f, panel("Reverb", colour = fx), panel("Groove", colour = SKY))
     }
 }
 
 // MOVEMENT: one LFO at a time (its selector shows which LFOs are routed), the envelopes and followers, the matrix.
 @SuppressLint("ViewConstructor")
 class MovementPage(context: Context) : ColumnsPage(context) {
-    private val mv = 0xFFC9A7FF.toInt()
+    private val mv = SEA
     private val lfoPanels = (1..8).map { ModulePanel(context, "LFO $it", Params.module("LFO $it"), mv) }
     private val lfoBox = LinearLayout(context).apply { orientation = VERTICAL }
     private val lfoButtons = (0 until 8).map { i -> context.button("${i + 1}", 13f) { showLfo(i) } }
@@ -111,9 +110,9 @@ class MovementPage(context: Context) : ColumnsPage(context) {
         super.show()
         val routed = Synth.g[TexturaBridge.G_LFOON]
         lfoButtons.forEachIndexed { i, b ->
-            b.background = rounded(if (i == lfo) Color.WHITE else if (routed and (1 shl i) != 0) 0xFF4A3F66.toInt() else CONTROL,
+            b.background = rounded(if (i == lfo) SELECTED else if (routed and (1 shl i) != 0) 0xFF2F4A44.toInt() else CONTROL,
                 context.dp(4).toFloat())
-            b.setTextColor(if (i == lfo) Color.BLACK else Color.WHITE)
+            b.setTextColor(if (i == lfo) BACKGROUND else TEXT)
         }
         matrixRows.forEach { it.show() }
     }
@@ -129,7 +128,7 @@ class MatrixRow(context: Context, slot: Int, colour: Int) : LinearLayout(context
     private val src = ChoiceButton(context, 12f)
     private val tgt = ChoiceButton(context, 12f)
     private val depth = ParamFader(context, false, colour, 0)
-    private val spread = ParamFader(context, false, 0xFF808080.toInt(), 0)
+    private val spread = ParamFader(context, false, STONE, 0)
 
     init {
         orientation = HORIZONTAL

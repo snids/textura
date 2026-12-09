@@ -7,13 +7,13 @@ package com.example.textura
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
-import android.graphics.Color
 import android.text.InputFilter
 import android.text.InputType
+import android.util.TypedValue
 import android.view.Gravity
 import android.widget.EditText
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 @SuppressLint("ViewConstructor")
@@ -22,31 +22,33 @@ class PresetsPage(context: Context) : LinearLayout(context) {
     private val lands = ArrayList<TextView>()
     private val users = ArrayList<TextView>()
     private val saveMode = ToggleButton(context, "SAVE…", ACCENT_HELD)
-    private val options = Params.module("Scenes").filter { it.id != TexturaBridge.ID_PRESET }.map { ParamRow(context, it, Color.WHITE, labelDp = 170) }
+    private val options = Params.module("Scenes").filter { it.id != TexturaBridge.ID_PRESET }.map { ParamRow(context, it, TEXT, labelDp = 170) }
 
     init {
         orientation = VERTICAL
 
-        // The factory presets: one column a category.
+        // The factory presets: one column a category, all of them sharing the page's width.
         val grid = LinearLayout(context).apply { orientation = HORIZONTAL }
         for (c in 0 until TexturaBridge.categoryCount()) {
             val col = LinearLayout(context).apply { orientation = VERTICAL }
-            col.addView(context.text(TexturaBridge.categoryName(c), 12f, 0xFF7FD4FF.toInt(), bold = true).apply {
+            col.addView(context.text(TexturaBridge.categoryName(c), 12f, SKY, bold = true).apply {
                 setPadding(context.dp(2), 0, 0, context.dp(3))
             })
             for (i in TexturaBridge.categoryStart(c) until TexturaBridge.categoryStart(c + 1)) {
                 val b = context.button(TexturaBridge.presetName(i), 12f) { load(i) }
-                b.setPadding(context.dp(6), context.dp(5), context.dp(6), context.dp(5))
+                b.setPadding(context.dp(2), 0, context.dp(2), 0)
+                b.maxLines = 1
+                b.setAutoSizeTextTypeUniformWithConfiguration(9, 12, 1, TypedValue.COMPLEX_UNIT_SP)
                 factory.add(i to b)
-                col.addView(b, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = context.dp(3) })
+                col.addView(b, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(30)).apply { bottomMargin = context.dp(3) })
             }
-            grid.addView(col, LayoutParams(context.dp(118), LayoutParams.WRAP_CONTENT).apply { marginEnd = context.dp(4) })
+            grid.addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = context.dp(3) })
         }
-        addView(HorizontalScrollView(context).apply { addView(grid) }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(ScrollView(context).apply { addView(grid) }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
 
         // The landscapes (a family's sounds onto the lanes, stopped).
         val ls = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        ls.addView(context.text("LANDSCAPES", 12f, 0xFFB0E57C.toInt(), bold = true), LayoutParams(context.dp(96), LayoutParams.WRAP_CONTENT))
+        ls.addView(context.text("LANDSCAPES", 12f, LEAF, bold = true), LayoutParams(context.dp(96), LayoutParams.WRAP_CONTENT))
         for (f in 0 until TexturaBridge.familyCount()) {
             val b = context.button(TexturaBridge.familyName(f), 12f) { load(TexturaBridge.LOAD_LANDSCAPE + f) }
             lands.add(b)
@@ -126,7 +128,7 @@ class PresetsPage(context: Context) : LinearLayout(context) {
         val tag = if (on) 1 else 0
         if (b.tag == tag) return
         b.tag = tag
-        b.background = rounded(if (on) Color.WHITE else CONTROL, context.dp(4).toFloat())
-        b.setTextColor(if (on) Color.BLACK else Color.WHITE)
+        b.background = rounded(if (on) SELECTED else CONTROL, context.dp(4).toFloat())
+        b.setTextColor(if (on) BACKGROUND else TEXT)
     }
 }

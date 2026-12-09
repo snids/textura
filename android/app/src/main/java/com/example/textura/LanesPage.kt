@@ -6,7 +6,6 @@ package com.example.textura
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -22,14 +21,14 @@ class LaneCard(context: Context, val lane: Int, private val onSelect: (Int) -> U
     private val number = context.text("${lane + 1}", 20f, colour, bold = true)
     private val channel = context.text("", 11f, TEXT_DIM)
     private val sound = ChoiceButton(context, 14f)
-    private val mute = ToggleButton(context, "M", 0xFFFF6060.toInt())
-    private val solo = ToggleButton(context, "S", 0xFFFFD84A.toInt())
+    private val mute = ToggleButton(context, "M", MUTED)
+    private val solo = ToggleButton(context, "S", ACCENT_HELD)
     private val run = ToggleButton(context, "▶", colour)
     private val many = StepRow(context, HOW_MANY, colour).apply { title = "L${lane + 1} HOW MANY" }
     private val active = StepRow(context, HOW_ACTIVE, colour).apply { title = "L${lane + 1} HOW ACTIVE" }
     private val cards = Array(8) { ParamFader(context, true, colour) }
-    private val level = ParamFader(context, true, Color.WHITE)
-    private val pan = ParamFader(context, true, Color.WHITE)
+    private val level = ParamFader(context, true, TEXT)
+    private val pan = ParamFader(context, true, TEXT)
     private val meter = Meter(context, colour)
     private val body = LinearLayout(context)
     private val empty = context.text("no sound: tap  SOUND ▾", 13f, TEXT_DIM).apply { gravity = Gravity.CENTER }
@@ -38,7 +37,7 @@ class LaneCard(context: Context, val lane: Int, private val onSelect: (Int) -> U
         set(v) {
             if (field == v && background != null) return
             field = v
-            background = rounded(PANEL, context.dp(6).toFloat(), if (v) colour else 0xFF2A2A2A.toInt(), context.dp(if (v) 2 else 1))
+            background = rounded(PANEL, context.dp(6).toFloat(), if (v) colour else EDGE, context.dp(if (v) 2 else 1))
         }
 
     init {
@@ -174,7 +173,7 @@ class LanesPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
         val last = minOf((b + 1) * PER_BANK, TexturaBridge.LANES)
         context.button("LANES $first-$last", 13f) { showBank(b) }
     }
-    private val count = context.text("", 14f, Color.WHITE, bold = true)
+    private val count = context.text("", 14f, TEXT, bold = true)
 
     init {
         orientation = VERTICAL
@@ -211,8 +210,8 @@ class LanesPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
             })
         }
         bankButtons.forEachIndexed { i, t ->
-            t.background = rounded(if (i == b) Color.WHITE else CONTROL, context.dp(4).toFloat())
-            t.setTextColor(if (i == b) Color.BLACK else Color.WHITE)
+            t.background = rounded(if (i == b) SELECTED else CONTROL, context.dp(4).toFloat())
+            t.setTextColor(if (i == b) BACKGROUND else TEXT)
         }
         show()
     }
