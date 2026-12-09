@@ -110,9 +110,9 @@ class MovementPage(context: Context) : ColumnsPage(context) {
         super.show()
         val routed = Synth.g[TexturaBridge.G_LFOON]
         lfoButtons.forEachIndexed { i, b ->
-            b.background = rounded(if (i == lfo) SELECTED else if (routed and (1 shl i) != 0) 0xFF2F4A44.toInt() else CONTROL,
+            b.background = rounded(if (i == lfo) SELECTED else if (routed and (1 shl i) != 0) 0xFF2C443F.toInt() else CONTROL,
                 context.dp(4).toFloat())
-            b.setTextColor(if (i == lfo) BACKGROUND else TEXT)
+            b.setTextColor(TEXT)
         }
         matrixRows.forEach { it.show() }
     }

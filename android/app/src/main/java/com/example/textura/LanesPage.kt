@@ -211,7 +211,7 @@ class LanesPage(context: Context, private val onSelect: (Int) -> Unit) : LinearL
         }
         bankButtons.forEachIndexed { i, t ->
             t.background = rounded(if (i == b) SELECTED else CONTROL, context.dp(4).toFloat())
-            t.setTextColor(if (i == b) BACKGROUND else TEXT)
+            t.setTextColor(TEXT)
         }
         show()
     }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MainActivity.kt
-// The screen: a top bar (the pages, the preset loaded with ◀ ▶, PLAY ALL / STOP ALL, MUTE ALL, RANDOM, UNDO, the output
+// The screen: a top bar (the pages, the preset loaded (tap: PRESETS), PLAY ALL / STOP ALL, MUTE ALL, RANDOM, UNDO, the output
 // level) over page 1 (LANES), 2 (EFFECTS), 3 (MOVEMENT), 4 (PRESETS) or 5 (SETUP · MONITOR). It follows the synth:
 // whatever changes a setting (the screen, MIDI, a preset, the dice) shows within a tenth of a second.
 package com.example.textura
@@ -132,14 +132,12 @@ class MainActivity : AppCompatActivity() {
             top.addView(t, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(5) })
         }
 
-        // The preset loaded (◀ ▶: the factory presets in order); while a finger is on a control: its name and value.
+        // The preset loaded (tap: the PRESETS page); while a finger is on a control: its name and value.
         val mid = FrameLayout(this)
         val presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        presetRow.addView(button("◀", 14f) { step(-1) })
         presetName = text("", 15f, TEXT, bold = true).apply { gravity = Gravity.CENTER; setPadding(dp(8), 0, dp(8), 0) }
         presetName.setOnClickListener { showPage(3) }
         presetRow.addView(presetName, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        presetRow.addView(button("▶", 14f) { step(1) })
         readout = text("", 15f, ACCENT_HELD, bold = true).apply { gravity = Gravity.CENTER; visibility = View.GONE }
         mid.addView(presetRow)
         mid.addView(readout, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -167,20 +165,13 @@ class MainActivity : AppCompatActivity() {
         pages.forEachIndexed { i, v -> v.visibility = if (i == n) View.VISIBLE else View.GONE }
         tabs.forEachIndexed { i, t ->
             t.background = rounded(if (n == i) SELECTED else CONTROL, dp(4).toFloat())
-            t.setTextColor(if (n == i) BACKGROUND else TEXT)
+            t.setTextColor(TEXT)
         }
         if (Synth.rev >= -1) showAll()
     }
 
     private fun select(k: Int) {
         TexturaBridge.event(TexturaBridge.EV_SEL, k, 0)
-    }
-
-    // The factory presets in order: the next or previous one from the one loaded.
-    private fun step(d: Int) {
-        val cur = Synth.g[TexturaBridge.G_SCENE]
-        val next = if (cur in 0 until TexturaBridge.FACTORY) (cur + d).mod(TexturaBridge.FACTORY) else if (d > 0) 0 else TexturaBridge.FACTORY - 1
-        TexturaBridge.event(TexturaBridge.EV_LOAD, 0, next)
     }
 
     private fun showAll() {

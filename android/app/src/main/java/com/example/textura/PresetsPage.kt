@@ -129,6 +129,6 @@ class PresetsPage(context: Context) : LinearLayout(context) {
         if (b.tag == tag) return
         b.tag = tag
         b.background = rounded(if (on) SELECTED else CONTROL, context.dp(4).toFloat())
-        b.setTextColor(if (on) BACKGROUND else TEXT)
+        b.setTextColor(TEXT)
     }
 }

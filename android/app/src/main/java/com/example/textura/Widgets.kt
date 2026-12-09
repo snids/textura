@@ -18,7 +18,7 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import kotlin.math.roundToInt
 
-// The palette: nature's colours only (greens, blues, browns, greys), from lichen to deep water and from bark to moss.
+// The palette: nature's colours only (forest greens, lake blues, bark browns, stone greys), deep rather than bright.
 const val BACKGROUND = 0xFF12160F.toInt()  // night forest floor
 const val PANEL = 0xFF1B2018.toInt()
 const val CONTROL = 0xFF2B3226.toInt()
@@ -27,26 +27,30 @@ const val TRACK = 0xFF252B21.toInt()
 const val TEXT = 0xFFE9ECDD.toInt()        // pale lichen
 const val TEXT_SOFT = 0xFFC8CCBC.toInt()
 const val TEXT_DIM = 0xFF9EA393.toInt()
-const val SELECTED = 0xFFE0EA9C.toInt()    // a chosen page, bank or preset (dark text on it)
-const val ACCENT = 0xFF9FD38E.toInt()      // what is on, what plays, the selected lane's mark: new leaf
-const val ACCENT_HELD = 0xFFD9C48A.toInt() // dry grass
-const val MUTED = 0xFFC07A45.toInt()       // rust
-const val LEAF = 0xFFA7D697.toInt()
-const val MOSS = 0xFF89C597.toInt()
-const val SEA = 0xFF6DB19A.toInt()
-const val SKY = 0xFF7FB8D6.toInt()
-const val LAKE = 0xFF569EA4.toInt()
-const val SAND = 0xFFC9A877.toInt()
-const val BARK = 0xFFA3876A.toInt()
-const val STONE = 0xFF9E9E92.toInt()
+const val SELECTED = 0xFF3F6B3A.toInt()    // a chosen page, bank or preset: fir
+const val ACCENT = 0xFF5E8C4A.toInt()      // what is on, what plays, the selected lane's mark: fern
+const val ACCENT_HELD = 0xFFB89A62.toInt() // dry grass
+const val MUTED = 0xFFA0603A.toInt()       // rust
+const val LEAF = 0xFF8DAA62.toInt()        // oak leaf (headings)
+const val FOREST = 0xFF6E9B4F.toInt()
+const val SEA = 0xFF4E8A80.toInt()         // deep pool
+const val SKY = 0xFF7FA6C4.toInt()
+const val SAND = 0xFFB89A6A.toInt()
+const val STONE = 0xFF8E9286.toInt()
 
-// One colour per lane: green, blue, brown and grey in turn, so neighbours differ.
+// One colour per lane: forest green, lake blue, bark brown and stone grey in turn, so neighbours differ.
 val LANE_COLOURS = intArrayOf(
-    0xFF89C597.toInt(), 0xFF7FB8D6.toInt(), 0xFFC9A877.toInt(), 0xFFB5AE94.toInt(),
-    0xFFC0E19B.toInt(), 0xFF569EA4.toInt(), 0xFFA3876A.toInt(), 0xFFC3C7AE.toInt(),
-    0xFF6DB19A.toInt(), 0xFF8FA9D0.toInt(), 0xFFD2B48C.toInt(), 0xFF9E9E92.toInt(),
-    0xFFA3AD87.toInt(), 0xFF5A8FB8.toInt(), 0xFFB08A60.toInt(), 0xFF7E8C78.toInt()
+    0xFF6E9B4F.toInt(), 0xFF6A9CC0.toInt(), 0xFFB08A5E.toInt(), 0xFFA3A79A.toInt(),
+    0xFF8AA05A.toInt(), 0xFF4F8AA0.toInt(), 0xFF9C7452.toInt(), 0xFF8C948A.toInt(),
+    0xFF5F8F6A.toInt(), 0xFF7F9DBA.toInt(), 0xFFC2A273.toInt(), 0xFFB5AE94.toInt(),
+    0xFF9AAE6B.toInt(), 0xFF5C7FA8.toInt(), 0xFF8E7A5C.toInt(), 0xFF7E8C78.toInt()
 )
+
+// The text on a coloured fill: dark on a light colour, light on a deep one.
+fun onFill(c: Int): Int {
+    val l = 0.299 * ((c shr 16) and 255) + 0.587 * ((c shr 8) and 255) + 0.114 * (c and 255)
+    return if (l > 150) BACKGROUND else TEXT
+}
 
 fun laneColour(k: Int): Int = LANE_COLOURS[k.mod(LANE_COLOURS.size)]
 
@@ -123,7 +127,7 @@ class ToggleButton(context: Context, label: String, private val onColour: Int = 
             if (field == v && background != null) return
             field = v
             background = rounded(if (v) onColour else CONTROL, context.dp(4).toFloat())
-            setTextColor(if (v) BACKGROUND else TEXT)
+            setTextColor(if (v) onFill(onColour) else TEXT)
         }
 
     init {
@@ -271,7 +275,7 @@ class StepRow(context: Context, private val labels: List<String>, private var co
                 else -> CONTROL
             }
             canvas.drawRoundRect(x, 0f, x + w, height.toFloat(), 3 * density, 3 * density, box)
-            txt.color = if (i in 1..value) BACKGROUND else if (i == value) TEXT else TEXT_DIM
+            txt.color = if (i in 1..value) onFill(colour) else if (i == value) TEXT else TEXT_DIM
             canvas.drawText(labels[i], x + w / 2, height / 2 - (txt.descent() + txt.ascent()) / 2, txt)
         }
     }

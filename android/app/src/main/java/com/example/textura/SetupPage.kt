@@ -108,7 +108,7 @@ class SetupPage(context: Context) : ColumnsPage(context) {
             if (on != lit[ch - 1]) {
                 lit[ch - 1] = on
                 lights[ch - 1].background = rounded(if (on) laneColour(ch - 1) else CONTROL, context.dp(3).toFloat())
-                lights[ch - 1].setTextColor(if (on) BACKGROUND else TEXT_DIM)
+                lights[ch - 1].setTextColor(if (on) onFill(laneColour(ch - 1)) else TEXT_DIM)
             }
         }
     }

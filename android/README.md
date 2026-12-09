@@ -51,7 +51,7 @@ Later: **Git → Pull**, then **▶ Run**. Errors: the Build panel's red text; p
 - **SETUP**: each lane's MIDI channel, SELECTED CH, FX CHANNEL, MIDI KEYS (PLAY / FM-1 KEYS), the keys' scale, the
   tempo (the app's own, − / +, or the MIDI clock), and the monitor: audio rate and latency, load and peak, MIDI per
   channel, the last message, connected controllers.
-- Top bar: the preset loaded (◀ ▶ the factory presets; * edited), PLAY ALL / STOP ALL, MUTE ALL, RANDOM, UNDO, the
+- Top bar: the preset loaded (tap: PRESETS; * edited), PLAY ALL / STOP ALL, MUTE ALL, RANDOM, UNDO, the
   output level, ALL OFF.
 
 The state (the scene, the settings, your U01-U16) is saved in the app's storage when the screen closes, when MidiSeq
@@ -88,7 +88,7 @@ Not checked here: the Gradle build. The Kotlin was compiled against the Android 
 
 ## Testing checklist (on the tablet)
 
-- [ ] It builds and starts; sound with F003 (◀ ▶ in the top bar).
+- [ ] It builds and starts; sound with F003 (PRESETS page).
 - [ ] LANES: a sound chosen, HOW MANY / HOW ACTIVE, cards, LVL, PAN, M, S, ▶, ⚄; lanes 7-16 after LANES IN USE +.
 - [ ] MidiSeq → Textura Synth: notes on a lane's channel, CC 21 / 22 start a lane, the faders follow CCs.
 - [ ] MIDI clock from MidiSeq: SETUP shows its tempo; GRAIN SYNC at 1/4 follows it.

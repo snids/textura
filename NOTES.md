@@ -27,3 +27,5 @@ See `android/README.md` (Testing checklist). Report load and peak (SETUP) with 1
 - 2026-12-09: minSdk 28 (aligned_alloc). LANES six a screen, names in full, header buttons centred.
 - 2026-12-09: nature palette (greens, blues, browns, greys; `Widgets.kt` holds it) in the app and the icon; PRESETS'
   eleven categories share the page's width (the last one was half off the screen).
+- 2026-12-09: deeper greens (fern, fir; no mint or lime), light text on deep fills; the top bar's ◀ ▶ gone (tap the
+  preset's name for PRESETS); the icon redrawn on black.
