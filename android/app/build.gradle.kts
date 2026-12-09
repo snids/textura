@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "com.example.textura"
-        minSdk = 26
+        minSdk = 28   // Android 9: the bridge uses aligned_alloc (bionic declares it from API 28)
         targetSdk = 37
         versionCode = 1
         versionName = "0.1"

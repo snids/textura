@@ -2,7 +2,7 @@
 
 Textura as an Android synth: the FM-1 firmware's own code (`firmware/src`, unchanged) running through the desktop
 plugin's bridge (`plugin/src/bridge.c`, one slot, the HQ build with 16 lanes), with a touch screen of its own and MIDI
-from MidiSeq, USB or Bluetooth. Landscape tablets (made for a Galaxy Tab, 1920 x 1200), arm64, Android 8 or newer.
+from MidiSeq, USB or Bluetooth. Landscape tablets (made for a Galaxy Tab, 1920 x 1200), arm64, Android 9 or newer.
 
 ## How it is built
 
