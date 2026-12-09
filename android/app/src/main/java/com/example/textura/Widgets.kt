@@ -77,11 +77,6 @@ fun rounded(colour: Int, radiusPx: Float, stroke: Int = 0, strokePx: Int = 0): G
         if (strokePx > 0) setStroke(strokePx, stroke)
     }
 
-// The line at the top that shows the full name and value of what a finger is on.
-object Readout {
-    var show: ((String?) -> Unit)? = null
-}
-
 // A button that shows its value; a tap opens the list to choose from.
 class ChoiceButton(context: Context, sizeSp: Float = 14f) : TextView(context) {
     var choices: List<String> = emptyList()
@@ -155,7 +150,7 @@ fun Context.button(label: String, sizeSp: Float = 14f, onClick: () -> Unit): Tex
     }
 
 // A fader with its label, for one integer parameter 0 .. hi. vertical: label below; horizontal: label at the left.
-// show() moves it from the synth unless a finger is on it; while a finger is on it the readout shows its value.
+// show() moves it from the synth unless a finger is on it.
 class ParamFader(context: Context, vertical: Boolean, colour: Int, labelDp: Int = 92) : LinearLayout(context) {
     val fader = Fader(context)
     val label = TextView(context)
@@ -194,9 +189,7 @@ class ParamFader(context: Context, vertical: Boolean, colour: Int, labelDp: Int 
                 current = v
                 onChange?.invoke(v)
             }
-            Readout.show?.invoke("$name   ${formatter(current)}")
         }
-        fader.onTouchChanged = { down -> Readout.show?.invoke(if (down) "$name   ${formatter(current)}" else null) }
     }
 
     // A label under a narrow vertical fader: the whole name on one line, its type shrunk to fit (8 .. 12 sp).
@@ -290,11 +283,9 @@ class StepRow(context: Context, private val labels: List<String>, private var co
                     value = i
                     onChoose?.invoke(i)
                 }
-                Readout.show?.invoke("$title   ${labels[i]}")
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
-                Readout.show?.invoke(null)
                 if (e.actionMasked == MotionEvent.ACTION_UP) performClick()
             }
         }

@@ -41,8 +41,7 @@ Later: **Git → Pull**, then **▶ Run**. Errors: the Build panel's red text; p
 - **LANES**: lanes 1-6 / 7-12 / 13-16, six cards at a time (two rows of three); LANES IN USE − / +. A card: its number and MIDI channel (tap the
   number: the selected lane), its sound (tap: families, then sounds), ⚄ a random sound, ▶ stop / play it again, M
   mute, S solo; HOW MANY (OFF 1 2 4 10 19 32) and HOW ACTIVE (OFF 1-9): tap or slide; the sound's own cards (red
-  name: the modulation moves it; each named in full under its fader), LEVEL, PAN; its activity. Double-tap a fader: its default. A finger on a control shows
-  its full name and value in the top bar.
+  name: the modulation moves it; each named in full under its fader), LEVEL, PAN; its activity. Double-tap a fader: its default.
 - **EFFECTS**: compressor, drive, filter, M/S, output (binaural), grain delay, reverb, groove. Every parameter.
 - **MOVEMENT**: LFO 1-8 (one at a time; routed LFOs are tinted), ENV 1-2, FOLLOW 1-2, the 16-slot matrix (source,
   target, depth, spread) and MOD CC.
@@ -51,8 +50,7 @@ Later: **Git → Pull**, then **▶ Run**. Errors: the Build panel's red text; p
 - **SETUP**: each lane's MIDI channel, SELECTED CH, FX CHANNEL, MIDI KEYS (PLAY / FM-1 KEYS), the keys' scale, the
   tempo (the app's own, − / +, or the MIDI clock), and the monitor: audio rate and latency, load and peak, MIDI per
   channel, the last message, connected controllers.
-- Top bar: the preset loaded (tap: PRESETS; * edited), PLAY ALL / STOP ALL, MUTE ALL, RANDOM, UNDO, the
-  output level, ALL OFF.
+- Top bar: the preset loaded (tap: PRESETS; * edited), PLAY ALL / STOP ALL, MUTE ALL, RANDOM, UNDO, ALL OFF.
 
 The state (the scene, the settings, your U01-U16) is saved in the app's storage when the screen closes, when MidiSeq
 lets go, and every minute; it comes back at the next start.

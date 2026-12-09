@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MainActivity.kt
-// The screen: a top bar (the pages, the preset loaded (tap: PRESETS), PLAY ALL / STOP ALL, MUTE ALL, RANDOM, UNDO, the output
-// level) over page 1 (LANES), 2 (EFFECTS), 3 (MOVEMENT), 4 (PRESETS) or 5 (SETUP · MONITOR). It follows the synth:
+// The screen: a top bar (the pages, the preset loaded (tap: PRESETS), PLAY ALL / STOP ALL, MUTE ALL, RANDOM, UNDO, ALL OFF)
+// over page 1 (LANES), 2 (EFFECTS), 3 (MOVEMENT), 4 (PRESETS) or 5 (SETUP · MONITOR). It follows the synth:
 // whatever changes a setting (the screen, MIDI, a preset, the dice) shows within a tenth of a second.
 package com.example.textura
 
@@ -30,11 +30,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pages: List<View>
     private lateinit var tabs: List<TextView>
     private lateinit var presetName: TextView
-    private lateinit var readout: TextView
     private lateinit var playAll: ToggleButton
     private lateinit var muteAll: ToggleButton
     private lateinit var undo: TextView
-    private lateinit var outMeter: Meter
     private val handler = Handler(Looper.getMainLooper())
     private var page = 0
     private var ticks = 0
@@ -66,11 +64,6 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(screen)
         hideSystemBars()
-        Readout.show = { s ->
-            readout.text = s ?: ""
-            readout.visibility = if (s == null) View.GONE else View.VISIBLE
-            presetName.visibility = if (s == null) View.VISIBLE else View.GONE
-        }
         showPage(0)
     }
 
@@ -132,16 +125,12 @@ class MainActivity : AppCompatActivity() {
             top.addView(t, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(5) })
         }
 
-        // The preset loaded (tap: the PRESETS page); while a finger is on a control: its name and value.
-        val mid = FrameLayout(this)
+        // The preset loaded (tap: the PRESETS page).
         val presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         presetName = text("", 15f, TEXT, bold = true).apply { gravity = Gravity.CENTER; setPadding(dp(8), 0, dp(8), 0) }
         presetName.setOnClickListener { showPage(3) }
         presetRow.addView(presetName, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        readout = text("", 15f, ACCENT_HELD, bold = true).apply { gravity = Gravity.CENTER; visibility = View.GONE }
-        mid.addView(presetRow)
-        mid.addView(readout, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        top.addView(mid, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(8), 0, dp(8), 0) })
+        top.addView(presetRow, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(8), 0, dp(8), 0) })
 
         playAll = ToggleButton(this, "PLAY ALL", ACCENT).apply { setOnClickListener { TexturaBridge.event(TexturaBridge.EV_REC, 0, 0) } }
         muteAll = ToggleButton(this, "MUTE ALL", MUTED).apply { setOnClickListener { TexturaBridge.event(TexturaBridge.EV_MUTEALL, 0, 0) } }
@@ -152,8 +141,6 @@ class MainActivity : AppCompatActivity() {
         for (b in listOf<View>(playAll, muteAll, random, undo)) {
             top.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(5) })
         }
-        outMeter = Meter(this, TEXT)
-        top.addView(outMeter, LinearLayout.LayoutParams(dp(70), dp(8)).apply { marginStart = dp(4) })
         top.addView(button("ALL OFF", 13f) { TexturaBridge.allOff() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
         return top
     }
@@ -182,8 +169,6 @@ class MainActivity : AppCompatActivity() {
         playAll.text = if (g[TexturaBridge.G_ANYRUN] != 0) "STOP ALL" else "PLAY ALL"
         muteAll.on = g[TexturaBridge.G_MUTEALL] != 0
         undo.alpha = if (g[TexturaBridge.G_UNDO] != 0) 1f else 0.4f
-        val db = g[TexturaBridge.G_OUTDB10] / 10f
-        outMeter.level = ((db + 60f) / 60f)
         val sel = g[TexturaBridge.G_SEL]
         lanes.cards.forEachIndexed { k, c -> c.selectedLane = k == sel }
         if (sel != selShown) {
