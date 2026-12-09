@@ -560,8 +560,13 @@ static int32_t p_get(uint32_t id)
 #endif
     switch (i) {
     case PL_SOUND: return sc.snd[s] < 0 ? 0 : sc.snd[s];
+#ifdef SC_FREE_CNT
+    case PL_COUNT: return (int32_t)sc_free_cnt(s);
+    case PL_ACTIVE: return (int32_t)sc_free_act(s);
+#else
     case PL_COUNT: return (int32_t)sc_cnt_of(s);
     case PL_ACTIVE: return sc.run[s] ? (int32_t)sc_act_of(sc.step[s]) + 1 : 0;
+#endif
     case PL_LEVEL: return (int32_t)sc_vol_of(s);
     case PL_PAN: return sc.pan[s];
     }
@@ -636,8 +641,13 @@ static void p_set(uint32_t id, int32_t v)
 #endif
     switch (i) {
     case PL_SOUND: sc_sound_to(s, (uint32_t)v); return;
+#ifdef SC_FREE_CNT
+    case PL_COUNT: sc_free_set(s, v, -1); return;   /* (settings: never a start or a stop, never OFF) */
+    case PL_ACTIVE: sc_free_set(s, -1, (int32_t)sc_act_step((uint32_t)(v < 1 ? 1 : v) - 1u)); return;
+#else
     case PL_COUNT: sc_count(s, (uint32_t)v); return;
     case PL_ACTIVE: if (!v) sc_count(s, 0); else sc_step(s, sc_act_step((uint32_t)v - 1u)); return;
+#endif
     case PL_LEVEL: sc_volume(s, (uint32_t)v); return;
     case PL_PAN: sc_pan(s, (uint32_t)v); return;
     }

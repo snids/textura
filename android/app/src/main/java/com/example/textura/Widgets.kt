@@ -228,7 +228,7 @@ class ParamFader(context: Context, vertical: Boolean, colour: Int, labelDp: Int 
     private fun fraction(v: Int) = if (hi == 0) 0f else v.toFloat() / hi
 }
 
-// A row of steps (HOW MANY: OFF 1 2 4 10 19 32; HOW ACTIVE: OFF 1 .. 9): tap or slide a finger along it.
+// A row of steps (HOW MANY: 1 2 4 10 19 32; HOW ACTIVE: 1 .. 9): tap or slide a finger along it; lit up to the value.
 class StepRow(context: Context, private val labels: List<String>, private var colour: Int) : View(context) {
     var value = 0
         set(v) {
@@ -263,12 +263,11 @@ class StepRow(context: Context, private val labels: List<String>, private var co
         for (i in 0 until n) {
             val x = i * (w + gap)
             box.color = when {
-                i == 0 && value == 0 -> 0xFF4A5244.toInt()
-                i in 1..value -> colour
+                i <= value -> colour
                 else -> CONTROL
             }
             canvas.drawRoundRect(x, 0f, x + w, height.toFloat(), 3 * density, 3 * density, box)
-            txt.color = if (i in 1..value) onFill(colour) else if (i == value) TEXT else TEXT_DIM
+            txt.color = if (i <= value) onFill(colour) else TEXT_DIM
             canvas.drawText(labels[i], x + w / 2, height / 2 - (txt.descent() + txt.ascent()) / 2, txt)
         }
     }

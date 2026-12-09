@@ -509,6 +509,12 @@ static void scn_lanes(const scn_t *s)
         sc_glide(k);
         sc.vol[sc.lf[k]][sc.snd[k]] = s->vol[k] > 127u ? 127u : s->vol[k];
         sc.pan[k] = s->pan[k] > 127u ? 127u : s->pan[k];
+#ifdef SC_FREE_CNT
+        if (s->cnt[k]) {                        /* (a stopped lane's settings too: SC_FREE_CNT keeps them) */
+            sc.cnt[k] = (uint8_t)(s->cnt[k] < LS_NCNT ? s->cnt[k] : LS_NCNT - 1u);
+            sc.step[k] = (uint8_t)(s->step[k] < 1u ? 1u : s->step[k] > SC_STEPS ? SC_STEPS : s->step[k]);
+        }
+#endif
         if (s->run[k] && s->cnt[k]) {
             sc.cnt[k] = (uint8_t)(s->cnt[k] < LS_NCNT ? s->cnt[k] : LS_NCNT - 1u);
             sc.step[k] = (uint8_t)(s->step[k] < 1u ? 1u : s->step[k] > SC_STEPS ? SC_STEPS : s->step[k]);

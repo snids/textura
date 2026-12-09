@@ -37,3 +37,6 @@ See `android/README.md` (Testing checklist). Report load and peak (SETUP) with 1
 - 2026-12-09: deeper greens (fern, fir; no mint or lime), light text on deep fills; the top bar's ◀ ▶ gone (tap the
   preset's name for PRESETS); the icon redrawn on black.
 - 2026-12-09: the top bar's value readout, output meter and preset name removed (the room kept for a later button).
+- 2026-12-09: HOW MANY / HOW ACTIVE are settings (no OFF, never a start or stop); ▶ alone plays a lane, and a MIDI
+  note gates a stopped lane (plays while held). App build only (`SC_FREE_CNT` in firmware/src/scape.c, params.c,
+  scenes.c and the bridge's gate in plugin/src/slot_bridge.h); `make android-core-test` covers it.

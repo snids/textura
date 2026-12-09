@@ -390,6 +390,28 @@ static void sc_play_ready(uint32_t k)
 {
     if (k < SC_N && !sc.cnt[k]) { sc.cnt[k] = 1; sc_sync(k); }
 }
+#ifdef SC_FREE_CNT
+/* The Android app's model (SC_FREE_CNT): HOW MANY and HOW ACTIVE are the lane's settings, kept whether it plays or not
+ * and never OFF; only PLAY (sc_run: the lane's play button, PLAY ALL, a MIDI note's gate) starts and stops it. A lane
+ * never set plays at HOW MANY 1 and the rarest step. cnt, step: -1 leaves it as it is. */
+static void sc_free_set(uint32_t k, int32_t cnt, int32_t step)
+{
+    if (k >= SC_N) return;
+    if (cnt >= 0) sc.cnt[k] = (uint8_t)(cnt < 1 ? 1 : cnt >= (int32_t)LS_NCNT ? LS_NCNT - 1u : (uint32_t)cnt);
+    if (step >= 0) sc.step[k] = (uint8_t)(step < 1 ? 1 : step > SC_STEPS ? SC_STEPS : step);
+    if (!sc.cnt[k]) sc.cnt[k] = 1;
+    if (!sc.step[k]) sc.step[k] = (uint8_t)sc_act_step(0);
+    sc_sync(k);
+}
+static void sc_run(uint32_t k, int on)          /* (stopped: sc_start's, the settings kept and the tails ringing) */
+{
+    if (k >= SC_N || sc.snd[k] < 0 || (on != 0) == (sc.run[k] != 0)) return;
+    if (on) sc_free_set(k, -1, -1);
+    sc_start(k, on);
+}
+static uint32_t sc_free_cnt(uint32_t k) { return sc.cnt[k] ? sc.cnt[k] : 1u; }
+static uint32_t sc_free_act(uint32_t k) { return sc.step[k] ? sc_act_of(sc.step[k]) + 1u : 1u; }
+#endif
 static void sc_select(uint32_t k) { if (k < SC_N) sc.sel = (uint8_t)k; }
 /* the sound browser's pick (and its preview): family f's sound i on lane k, a sound on another lane too (each lane its
  * own instance); playing, it goes on playing as it was */
@@ -403,6 +425,9 @@ static void sc_sound_set(uint32_t k, uint32_t f, uint32_t i)
 #endif
     sc_load(k, f, i);
     if (run) { sc_count(k, c); sc_step(k, st); }
+#ifdef SC_FREE_CNT
+    else { sc.cnt[k] = c; sc.step[k] = st; sc_sync(k); }   /* (a stopped lane keeps its settings too) */
+#endif
 }
 /* the lane's sound set to its family's sound i (CC 20, the SOUND card): as the browser's pick, a sound another lane
  * plays too */
@@ -457,8 +482,13 @@ static void sc_all_toggle(void)                 /* REC: all lanes stop (remember
         }
         return;
     }
+#ifdef SC_FREE_CNT
+    for (k = 0; k < SC_N; k++) if (sc.mem_cnt[k]) { mem = 1; sc_run(k, 1); }   /* (what played, at its settings now) */
+    if (!mem) for (k = 0; k < SC_N; k++) sc_run(k, 1);   /* (nothing remembered: every lane with a sound) */
+#else
     for (k = 0; k < SC_N; k++) if (sc.mem_cnt[k]) { mem = 1; sc_count(k, sc.mem_cnt[k]); sc_step(k, sc.mem_step[k]); }
     if (!mem) sc_start_landscape();
+#endif
 }
 /* ALGORITHM: another landscape, picked (a turn never loads: the screen names it, EDIT loads it, ui.c); loaded, what
  * played goes on playing (the new landscape's start), quiet stays quiet */

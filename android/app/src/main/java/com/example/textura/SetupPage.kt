@@ -74,7 +74,8 @@ class SetupPage(context: Context) : ColumnsPage(context) {
         p.addView(ports)
         p.addView(TextView(context).apply {
             text = "MidiSeq and other apps play \"Textura Synth\"; USB and Bluetooth controllers are opened by themselves. " +
-                "Lane n listens on its channel; notes on SELECTED CH play the selected lane. With MIDI KEYS at FM-1 KEYS, " +
+                "Lane n listens on its channel; notes on SELECTED CH play the selected lane. A note plays a stopped lane while it is " +
+                "held (its ▶ lit); a lane started with ▶ plays on. With MIDI KEYS at FM-1 KEYS, " +
                 "F3 .. G5 there are the FM-1's keys (lanes, HOW MANY, HOW ACTIVE). CC 7 LEVEL, 10 PAN, 20 ENGINE, " +
                 "21 HOW MANY, 22 HOW ACTIVE, 14-19 and 23-24 the cards; the effects on FX CHANNEL. MIDI clock leads " +
                 "the tempo while it runs."

@@ -849,8 +849,53 @@ static uint32_t sb_room(void)
 {
     return SB_Q - (atomic_load_explicit(&sbx.qw, memory_order_relaxed) - atomic_load_explicit(&sbx.qr, memory_order_acquire));
 }
-static void sb_notes_off(void) { while (nt_mn) nt_mq_off(0); sbx.koff |= sbx.kmask; }   /* every MIDI note let go
-                                          * (notes.c), every FM-1 key too */
+#ifdef SC_FREE_CNT
+/* The Android app's gate (SC_FREE_CNT): a note on a lane's channel (on SELECTED CH: the selected lane) starts the lane
+ * as its PLAY does, and its last note let go stops it again; a lane already playing when the note came (its own PLAY)
+ * is left as it is, and its PLAY pressed takes the lane back from the gate. The note itself then plays as before
+ * (notes.c nt_midi: its pitch and velocity shape the sound's events). */
+_Static_assert(SC_N <= 16u, "the gate's lane masks are 16 bits");
+static uint16_t sb_gl[16][128];          /* (channel, note) held: the lanes it reaches */
+static uint8_t sb_gn[SC_N];              /* notes held on each lane */
+static uint32_t sb_gated;                /* the lanes the gate started */
+static void sb_gate(uint8_t st, uint8_t d1, uint8_t d2)
+{
+    uint32_t ch = st & 15u, ty = st & 0xF0u, n = d1 & 127u, m, k;
+    if (ty != 0x90u && ty != 0x80u) return;
+    if (ty == 0x90u && d2) {
+        if (sb_gl[ch][n]) return;        /* (held already: a repeat) */
+        m = ch + 1u == nt_selch ? 1u << sc.sel : nt_ch_lanes(ch);
+        for (k = 0; k < SC_N; k++) {
+            if (!(m >> k & 1u) || sc.snd[k] < 0) { m &= ~(1u << k); continue; }
+            if (sb_gn[k] < 255u) sb_gn[k]++;
+            if (!sc.run[k]) { sc_run(k, 1); sb_gated |= 1u << k; sbx.rev++; }
+        }
+        sb_gl[ch][n] = (uint16_t)m;
+        return;
+    }
+    m = sb_gl[ch][n];
+    sb_gl[ch][n] = 0;
+    for (k = 0; k < SC_N; k++)
+        if (m >> k & 1u && sb_gn[k] && !--sb_gn[k] && sb_gated >> k & 1u) {
+            sc_run(k, 0); sb_gated &= ~(1u << k); sbx.rev++;
+        }
+}
+static void sb_gate_off(void)            /* every note let go: the lanes the gate started stop */
+{
+    uint32_t k;
+    for (k = 0; k < SC_N; k++) if (sb_gated >> k & 1u) sc_run(k, 0);
+    sb_gated = 0;
+    memset(sb_gl, 0, sizeof sb_gl); memset(sb_gn, 0, sizeof sb_gn);
+}
+#endif
+static void sb_notes_off(void)           /* every MIDI note let go (notes.c), every FM-1 key too */
+{
+    while (nt_mn) nt_mq_off(0);
+    sbx.koff |= sbx.kmask;
+#ifdef SC_FREE_CNT
+    sb_gate_off();
+#endif
+}
 /* KEYS = FM-1 KEYS: a note on SELECTED CH taken as the FM-1's keys (1), or left to the app (0). F3 .. G5 press and let
  * go the key (the app reads it at its next pass; one let go before it: a pass later); the black keys above G5 select
  * lanes 5 .. 16; a note off whose key is not held (a note played before the mode changed) is the app's */
@@ -968,7 +1013,12 @@ static void sb_events(int timed)
             if (mq_w - mq_r >= SB_HOST_RING) { sbx.st.ring_wait++; sbx.ev_wait = 1; return; }   /* the rest wait a
                                                  * millisecond */
             if (sb_keys(st, d1, d2)) sbx.rev++;
-            else web_midi(st, d1, d2);
+            else {
+#ifdef SC_FREE_CNT
+                sb_gate(st, d1, d2);
+#endif
+                web_midi(st, d1, d2);
+            }
             sbx.st.midi++;
         } else if (e->kind == TXP_EV_PARAM) {
             /* the engines' queue (lanes.c LN_QN) half full: the rest wait for the next step. A value can send a lane
@@ -1019,7 +1069,16 @@ static void sb_events(int timed)
             sbx.rev++;
         } else if (e->kind == TXP_EV_LANERUN) {   /* (STOP ALL / PLAY ALL for one lane: sc_all_toggle's own steps) */
             uint32_t k = e->a;
-            if (k < SC_N && sc.snd[k] >= 0) {
+#ifdef SC_FREE_CNT
+            if (k < SC_N && sc.snd[k] >= 0) {   /* (the settings stay; the gate lets the lane go) */
+                sb_gated &= ~(1u << k);
+                if ((e->v != 0) != (sc.run[k] != 0)) { sc_run(k, e->v != 0); scn_touch(); }
+            }
+            if (0)
+#else
+            if (k < SC_N && sc.snd[k] >= 0)
+#endif
+            {
                 if (!e->v && sc.run[k]) {
                     sc.mem_cnt[k] = (uint8_t)sc_cnt_of(k); sc.mem_step[k] = (uint8_t)sc_step_of(k);
                     sc_count(k, 0);

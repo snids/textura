@@ -97,13 +97,14 @@ static int check(void)
     c = txa_catalog();
     txa_event(TXP_EV_MUTEALL, 0, 0);    /* (no: F003's other lanes would hide a silent sound) ... */
     txa_event(TXP_EV_MUTEALL, 0, 0);
-    for (k = 1; k < 4; k++) txa_param(TXP_ID_LANE(k, TXP_PL_COUNT), 0);   /* the other lanes stopped */
+    for (k = 1; k < 4; k++) txa_event(TXP_EV_LANERUN, k, 0);   /* the other lanes stopped */
     settle(400);
     for (f = 0; f < c->nfam; f++)
         for (s = 0; s < c->fam[f].n; s++) {
             txa_event(TXP_EV_SOUND, 0, (int32_t)(f << 4 | s | TXP_SND_KEEP));
             txa_param(TXP_ID_LANE(0, TXP_PL_COUNT), 4);
             txa_param(TXP_ID_LANE(0, TXP_PL_ACTIVE), 8);
+            txa_event(TXP_EV_LANERUN, 0, 1);
             txa_param(TXP_ID_LANE(0, TXP_PL_LEVEL), 127);
             settle(100);
             db = render(48000u * 3u, &pk);
@@ -139,6 +140,58 @@ static int check(void)
     printf("clock 120 BPM: the app shows %.1f BPM\n", sn.tempo10 / 10.0);
     CHECK(sn.tempo10 >= 1190 && sn.tempo10 <= 1210, "clock followed (%u)", sn.tempo10);
 
+    /* HOW MANY and HOW ACTIVE are settings (SC_FREE_CNT): kept whether the lane plays or not, never a start */
+    txa_event(TXP_EV_LANERUN, 1, 0);
+    settle(20);
+    txa_param(TXP_ID_LANE(1, TXP_PL_COUNT), 5);
+    txa_param(TXP_ID_LANE(1, TXP_PL_ACTIVE), 3);
+    settle(20);
+    snap();
+    CHECK(!sn.ui.lane[1].run, "a setting starts no lane");
+    CHECK(pv(TXP_ID_LANE(1, TXP_PL_COUNT)) == 5 && pv(TXP_ID_LANE(1, TXP_PL_ACTIVE)) == 3, "stopped: HOW MANY %d, HOW ACTIVE %d",
+          pv(TXP_ID_LANE(1, TXP_PL_COUNT)), pv(TXP_ID_LANE(1, TXP_PL_ACTIVE)));
+    txa_param(TXP_ID_LANE(1, TXP_PL_COUNT), 0);
+    settle(20);
+    snap();
+    CHECK(pv(TXP_ID_LANE(1, TXP_PL_COUNT)) == 1 && !sn.ui.lane[1].run, "no OFF: HOW MANY 0 is 1 (%d)", pv(TXP_ID_LANE(1, TXP_PL_COUNT)));
+    txa_param(TXP_ID_LANE(1, TXP_PL_COUNT), 5);
+    txa_event(TXP_EV_LANERUN, 1, 1);
+    settle(20);
+    snap();
+    CHECK(sn.ui.lane[1].run && pv(TXP_ID_LANE(1, TXP_PL_COUNT)) == 5 && pv(TXP_ID_LANE(1, TXP_PL_ACTIVE)) == 3, "PLAY at the settings");
+    txa_event(TXP_EV_LANERUN, 1, 0);
+    settle(20);
+    snap();
+    CHECK(!sn.ui.lane[1].run && pv(TXP_ID_LANE(1, TXP_PL_COUNT)) == 5, "STOP keeps the settings (%d)", pv(TXP_ID_LANE(1, TXP_PL_COUNT)));
+
+    /* the gate: a note on lane 2's channel plays it, its note off stops it; a lane already playing plays on */
+    txa_midi(0x91, 60, 100, 0);
+    settle(4);
+    snap();
+    CHECK(sn.ui.lane[1].run, "note on: lane 2 plays");
+    txa_midi(0x91, 64, 100, 0);
+    txa_midi(0x81, 60, 0, 0);
+    settle(4);
+    snap();
+    CHECK(sn.ui.lane[1].run, "one of two notes off: plays on");
+    txa_midi(0x91, 64, 0, 0);
+    settle(4);
+    snap();
+    CHECK(!sn.ui.lane[1].run, "last note off: lane 2 stopped");
+    txa_event(TXP_EV_LANERUN, 1, 1);
+    txa_midi(0x91, 60, 100, 0);
+    txa_midi(0x81, 60, 0, 0);
+    settle(4);
+    snap();
+    CHECK(sn.ui.lane[1].run, "its own PLAY: a note off leaves it playing");
+    txa_event(TXP_EV_LANERUN, 1, 0);
+    txa_midi(0x91, 62, 100, 0);
+    settle(4);
+    txa_all_off();
+    settle(4);
+    snap();
+    CHECK(!sn.ui.lane[1].run, "ALL OFF stops the gate's lane");
+
     /* the state: saved, changed, loaded back: the same values. (Read with audio stopped: while it runs, the audio
      * thread captures the state, and here this thread is the audio thread; threads tests that way) */
     txa_audio_stop();
@@ -173,6 +226,7 @@ static int check(void)
         txa_event(TXP_EV_SOUND, k, (int32_t)(f << 4 | (k % c->fam[f].n) | TXP_SND_KEEP));
         txa_param(TXP_ID_LANE(k, TXP_PL_COUNT), 6);
         txa_param(TXP_ID_LANE(k, TXP_PL_ACTIVE), 9);
+        txa_event(TXP_EV_LANERUN, k, 1);
     }
     settle(400);
     {

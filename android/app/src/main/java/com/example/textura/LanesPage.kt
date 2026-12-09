@@ -12,8 +12,9 @@ import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 
-val HOW_MANY = listOf("OFF", "1", "2", "4", "10", "19", "32")
-val HOW_ACTIVE = listOf("OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9")
+// HOW MANY and HOW ACTIVE: settings, never a start or a stop (only ▶ and a MIDI note play a lane). Step i is the core's i + 1.
+val HOW_MANY = listOf("1", "2", "4", "10", "19", "32")
+val HOW_ACTIVE = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9")
 
 @SuppressLint("ViewConstructor")
 class LaneCard(context: Context, val lane: Int, private val onSelect: (Int) -> Unit) : LinearLayout(context) {
@@ -72,8 +73,8 @@ class LaneCard(context: Context, val lane: Int, private val onSelect: (Int) -> U
         }
         addView(head)
 
-        many.onChoose = { v -> TexturaBridge.param(TexturaBridge.laneId(lane, TexturaBridge.PL_COUNT), v) }
-        active.onChoose = { v -> TexturaBridge.param(TexturaBridge.laneId(lane, TexturaBridge.PL_ACTIVE), v) }
+        many.onChoose = { v -> TexturaBridge.param(TexturaBridge.laneId(lane, TexturaBridge.PL_COUNT), v + 1) }
+        active.onChoose = { v -> TexturaBridge.param(TexturaBridge.laneId(lane, TexturaBridge.PL_ACTIVE), v + 1) }
         addView(context.text("HOW MANY", 10f, TEXT_DIM).apply { setPadding(0, context.dp(4), 0, context.dp(1)) })
         addView(many)
         addView(context.text("HOW ACTIVE", 10f, TEXT_DIM).apply { setPadding(0, context.dp(3), 0, context.dp(1)) })
@@ -128,8 +129,8 @@ class LaneCard(context: Context, val lane: Int, private val onSelect: (Int) -> U
         mute.on = l[TexturaBridge.L_MUTE] != 0
         solo.on = Synth.g[TexturaBridge.G_SOLO] and (1 shl lane) != 0
         run.on = l[TexturaBridge.L_RUN] != 0
-        many.value = Synth.value(TexturaBridge.laneId(lane, TexturaBridge.PL_COUNT))
-        active.value = Synth.value(TexturaBridge.laneId(lane, TexturaBridge.PL_ACTIVE))
+        many.value = (Synth.value(TexturaBridge.laneId(lane, TexturaBridge.PL_COUNT)) - 1).coerceIn(0, HOW_MANY.size - 1)
+        active.value = (Synth.value(TexturaBridge.laneId(lane, TexturaBridge.PL_ACTIVE)) - 1).coerceIn(0, HOW_ACTIVE.size - 1)
         body.visibility = if (used) View.VISIBLE else View.GONE
         empty.visibility = if (used) View.GONE else View.VISIBLE
         many.alpha = if (used) 1f else 0.4f

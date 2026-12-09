@@ -476,7 +476,7 @@ PLUGIN_NICE  ?= nice -n 15
 # ---- the Android app's core (android/core): the plugin's bridge with one slot (TXP_SLOTS 1), the HQ build with 16 lanes,
 # under android/core/tx_android.c; built and tested on the host as the app builds it (android/app/src/main/cpp)
 AND      := build/android
-AND_DEFS := -DLN_HQ=1 -DTX_MIX_SLOTS=16u -DTXP_SLOTS=1u -DAPP_VER='"android"'
+AND_DEFS := -DLN_HQ=1 -DSC_FREE_CNT=1 -DTX_MIX_SLOTS=16u -DTXP_SLOTS=1u -DAPP_VER='"android"'
 AND_FLAGS := -O2 -std=gnu11 -ffp-contract=off -fvisibility=hidden -Wall -Wno-unused-function -Wno-unused-variable
 AND_DEPS := $(wildcard android/core/*.c android/core/*.h android/core/test/*.c plugin/src/*.c plugin/src/*.h \
             firmware/src/*.c firmware/src/*.h web/web_hal.c) $(ENG_SRC) $(ENG_HDR)

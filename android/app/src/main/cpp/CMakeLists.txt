@@ -13,7 +13,7 @@ set(TX_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../..")
 file(GLOB TX_ENGINES "${TX_ROOT}/engines/*.c")
 
 # The app's build switches, as the desktop plugin's (plugin/cmake/slots.cmake) with one slot (TXP_SLOTS 1).
-set(TX_DEFS LN_HQ=1 TX_MIX_SLOTS=16u TXP_SLOTS=1u "APP_VER=\"android\"")
+set(TX_DEFS LN_HQ=1 SC_FREE_CNT=1 TX_MIX_SLOTS=16u TXP_SLOTS=1u "APP_VER=\"android\"")
 
 add_library(textura_slot OBJECT "${TX_ROOT}/plugin/src/engine_unit.c")
 target_compile_definitions(textura_slot PRIVATE TXP_SLOT=0 ${TX_DEFS})

@@ -40,7 +40,8 @@ Later: **Git → Pull**, then **▶ Run**. Errors: the Build panel's red text; p
 
 - **LANES**: lanes 1-6 / 7-12 / 13-16, six cards at a time (two rows of three); LANES IN USE − / +. A card: its number and MIDI channel (tap the
   number: the selected lane), its sound (tap: families, then sounds), ⚄ a random sound, ▶ stop / play it again, M
-  mute, S solo; HOW MANY (OFF 1 2 4 10 19 32) and HOW ACTIVE (OFF 1-9): tap or slide; the sound's own cards (red
+  mute, S solo; HOW MANY (1 2 4 10 19 32) and HOW ACTIVE (1-9): settings, tap or slide (never a start or a stop: only ▶ and
+  MIDI notes play a lane); the sound's own cards (red
   name: the modulation moves it; each named in full under its fader), LEVEL, PAN; its activity. Double-tap a fader: its default.
 - **EFFECTS**: compressor, drive, filter, M/S, output (binaural), grain delay, reverb, groove. Every parameter.
 - **MOVEMENT**: LFO 1-8 (one at a time; routed LFOs are tinted), ENV 1-2, FOLLOW 1-2, the 16-slot matrix (source,
@@ -61,8 +62,12 @@ As the desktop plugin ([its MIDI section](../docs/PLUGIN-MANUAL.md#6-midi)), wit
 
 - The synth is the MIDI device **Textura Synth**: pick it as a track's output in MidiSeq. USB and Bluetooth
   controllers are opened by themselves.
-- Lane n listens on channel n; notes on SELECTED CH (channel 1 at first) play the selected lane. A lane's cloud plays
-  by itself once started (HOW MANY / HOW ACTIVE, CC 21 / 22); notes set the size or pitch of its events.
+- Lane n listens on channel n; notes on SELECTED CH (channel 1 at first) play the selected lane, not the lanes on
+  that channel. A note gates a stopped lane: it plays while a note is held and stops at the last note off, as ▶
+  pressed and released (its ▶ lights meanwhile). A lane started with ▶ plays on through notes. The notes also set the
+  size or pitch of its events. HOW MANY / HOW ACTIVE (CC 21 / 22) are settings: never a start or a stop.
+- The app's own model (`SC_FREE_CNT`, the app's build only; the FM-1 is unchanged): HOW MANY and HOW ACTIVE kept
+  whether a lane plays or not, no OFF step; PLAY ALL starts what STOP ALL stopped, or every lane with a sound.
 - Lane CCs: 7 LEVEL, 10 PAN, 20 ENGINE, 21 HOW MANY, 22 HOW ACTIVE, 14-17 18 19 23 24 the cards. Effect CCs on FX
   CHANNEL (5 at first): the [FM-1 table](../docs/MANUAL.md#effect-and-global-ccs-channel-5). NRPN: every parameter.
 - Program change on channel 1: 0-99 F001-F100, 100-115 U01-U16, 116-125 F101-F110.
@@ -88,7 +93,8 @@ Not checked here: the Gradle build. The Kotlin was compiled against the Android 
 
 - [ ] It builds and starts; sound with F003 (PRESETS page).
 - [ ] LANES: a sound chosen, HOW MANY / HOW ACTIVE, cards, LVL, PAN, M, S, ▶, ⚄; lanes 7-16 after LANES IN USE +.
-- [ ] MidiSeq → Textura Synth: notes on a lane's channel, CC 21 / 22 start a lane, the faders follow CCs.
+- [ ] MidiSeq → Textura Synth: a note on a lane's channel plays it while held (▶ lit), CC 21 / 22 change
+  the settings without starting it, the faders follow CCs.
 - [ ] MIDI clock from MidiSeq: SETUP shows its tempo; GRAIN SYNC at 1/4 follows it.
 - [ ] Audio keeps playing with MidiSeq in front.
 - [ ] PRESETS: a factory preset, a landscape, SAVE into U01 with a name, load it back, UNDO.
