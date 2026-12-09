@@ -26,3 +26,6 @@ builds, installs or tests from a `../frodhes` checkout; code taken from Frodhes 
 - The FM-1 may be busy with Frodhes: ask before using it. Confirm before any outward-facing action.
 - `../frodhes` is read-only for us: read it and copy files out, never write, build, stage or commit in it.
 - Commit messages carry no Claude-Session line.
+- **Android app** (`android/`, the user's tablet port): read `NOTES.md` first; `android/README.md` has the design, how
+  to open it in Android Studio and the testing checklist. The core is the plugin's bridge with one slot
+  (`android/core/tx_android.c`); `make android-core-test` tests it on the host.

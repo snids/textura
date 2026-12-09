@@ -472,7 +472,27 @@ tx-clean:
 PLUGIN_J     ?= 2
 PLUGIN_BUILD ?= build/plugin
 PLUGIN_NICE  ?= nice -n 15
-.PHONY: plugin-deps plugin test-plugin
+.PHONY: plugin-deps plugin test-plugin android-core-test
+# ---- the Android app's core (android/core): the plugin's bridge with one slot (TXP_SLOTS 1), the HQ build with 16 lanes,
+# under android/core/tx_android.c; built and tested on the host as the app builds it (android/app/src/main/cpp)
+AND      := build/android
+AND_DEFS := -DLN_HQ=1 -DTX_MIX_SLOTS=16u -DTXP_SLOTS=1u -DAPP_VER='"android"'
+AND_FLAGS := -O2 -std=gnu11 -ffp-contract=off -fvisibility=hidden -Wall -Wno-unused-function -Wno-unused-variable
+AND_DEPS := $(wildcard android/core/*.c android/core/*.h android/core/test/*.c plugin/src/*.c plugin/src/*.h \
+            firmware/src/*.c firmware/src/*.h web/web_hal.c) $(ENG_SRC) $(ENG_HDR)
+$(AND)/txa_cli: $(AND_DEPS)
+	@mkdir -p $(AND)
+	$(CC) $(AND_FLAGS) -w $(AND_DEFS) -DTXP_SLOT=0 -Iplugin/compat -Ifirmware/src -Ifirmware/gen -Iengines -Iweb \
+	    -c plugin/src/engine_unit.c -o $(AND)/slot0.o
+	$(CC) $(AND_FLAGS) -Wextra -Werror $(AND_DEFS) -Iplugin/src -Iandroid/core -c android/core/tx_android.c -o $(AND)/tx_android.o
+	$(CC) $(AND_FLAGS) -Wextra -Werror $(AND_DEFS) -Iplugin/src -Iandroid/core -c android/core/test/txa_cli.c -o $(AND)/txa_cli.o
+	$(CC) $(AND_FLAGS) $(AND_DEFS) -Iplugin/src -Iengines -o $@ $(AND)/txa_cli.o $(AND)/tx_android.o plugin/src/bridge.c \
+	    plugin/src/coro/coro_arm64.S plugin/src/coro/coro_x86_64.S $(ENG_SRC) $(AND)/slot0.o -lm -lpthread
+
+android-core-test: $(AND)/txa_cli   ## the Android core: every sound, MIDI, clock, state, stopped audio; then threads
+	$(AND)/txa_cli check
+	$(AND)/txa_cli threads 8
+
 plugin-deps:               ## the pinned plugin dependencies (plugin/deps.lock) into .local/plugin-deps
 	sh tools/plugin_deps.sh
 

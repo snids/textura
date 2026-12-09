@@ -117,6 +117,12 @@ Audio Unit on macOS.
 
 Every control in full: [the plugin manual](docs/PLUGIN-MANUAL.md).
 
+## On an Android tablet
+
+`android/` is an Android Studio project: the same app and engines as the plugin (16 lanes), with a touch screen of
+its own, played over MIDI (other apps such as a sequencer, USB or Bluetooth controllers, MIDI clock). How to build it,
+its pages and its testing checklist: [android/README.md](android/README.md); open work: [NOTES.md](NOTES.md).
+
 ## Install on the FM-1
 
 Installing Textura **replaces the firmware now on your FM-1** (Frodhes, for example). Your FM-1 can go back to it

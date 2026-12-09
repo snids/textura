@@ -34,9 +34,13 @@
 #include "bridge.h"
 #include "txp_os.h"
 
+_Static_assert(TXP_SLOTS == 1u || TXP_SLOTS == 16u, "TXP_SLOTS: 16 (the plugin) or 1 (the Android app)");
 static const txp_slot_api_t *const SLOT[TXP_SLOTS] = {
-    &txp_slot_0, &txp_slot_1, &txp_slot_2, &txp_slot_3, &txp_slot_4, &txp_slot_5, &txp_slot_6, &txp_slot_7,
+    &txp_slot_0,
+#if TXP_SLOTS > 1
+    &txp_slot_1, &txp_slot_2, &txp_slot_3, &txp_slot_4, &txp_slot_5, &txp_slot_6, &txp_slot_7,
     &txp_slot_8, &txp_slot_9, &txp_slot_10, &txp_slot_11, &txp_slot_12, &txp_slot_13, &txp_slot_14, &txp_slot_15,
+#endif
 };
 static atomic_int slot_used[TXP_SLOTS];
 

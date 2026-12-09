@@ -1,0 +1,361 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Widgets.kt (after Tonitor's)
+// The small parts the pages are built from: a choice button with a menu, a labelled fader, a row of steps, a toggle.
+package com.example.textura
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.PopupMenu
+import android.widget.TextView
+import kotlin.math.roundToInt
+
+const val TEXT_DIM = 0xFF9A9A9A.toInt()
+const val PANEL = 0xFF1C1C1C.toInt()
+const val CONTROL = 0xFF2C2C2C.toInt()
+const val ACCENT = 0xFFE0442A.toInt()      // what is on, what plays, the selected lane's mark
+const val ACCENT_HELD = 0xFFFFD84A.toInt()
+
+// One colour per lane.
+val LANE_COLOURS = intArrayOf(
+    0xFF7FD4FF.toInt(), 0xFFFFB347.toInt(), 0xFFB0E57C.toInt(), 0xFFFF7F9F.toInt(),
+    0xFFC9A7FF.toInt(), 0xFFFFE066.toInt(), 0xFF5CE0C6.toInt(), 0xFFFF9A6B.toInt(),
+    0xFF8FB8FF.toInt(), 0xFFE6A1E6.toInt(), 0xFF9BE09B.toInt(), 0xFFF2C38F.toInt(),
+    0xFF66D9EF.toInt(), 0xFFFF8080.toInt(), 0xFFD4E157.toInt(), 0xFFBCAAA4.toInt()
+)
+
+fun laneColour(k: Int): Int = LANE_COLOURS[k.mod(LANE_COLOURS.size)]
+
+// Condensed type everywhere: more of each name fits.
+val FONT: Typeface = Typeface.create("sans-serif-condensed", Typeface.NORMAL)
+val FONT_BOLD: Typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+
+fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
+
+fun Context.text(s: String, sizeSp: Float = 13f, colour: Int = Color.LTGRAY, bold: Boolean = false): TextView =
+    TextView(this).apply {
+        text = s
+        textSize = sizeSp
+        setTextColor(colour)
+        typeface = if (bold) FONT_BOLD else FONT
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+    }
+
+fun rounded(colour: Int, radiusPx: Float, stroke: Int = 0, strokePx: Int = 0): GradientDrawable =
+    GradientDrawable().apply {
+        setColor(colour)
+        cornerRadius = radiusPx
+        if (strokePx > 0) setStroke(strokePx, stroke)
+    }
+
+// The line at the top that shows the full name and value of what a finger is on.
+object Readout {
+    var show: ((String?) -> Unit)? = null
+}
+
+// A button that shows its value; a tap opens the list to choose from.
+class ChoiceButton(context: Context, sizeSp: Float = 14f) : TextView(context) {
+    var choices: List<String> = emptyList()
+    var index: Int = -1
+        private set
+    var onChoose: ((Int) -> Unit)? = null
+    var arrow = true
+
+    init {
+        textSize = sizeSp
+        typeface = FONT
+        setTextColor(Color.WHITE)
+        isSingleLine = true
+        ellipsize = TextUtils.TruncateAt.END
+        gravity = Gravity.CENTER_VERTICAL
+        val p = context.dp(8)
+        setPadding(p, context.dp(4), p, context.dp(4))
+        background = rounded(CONTROL, context.dp(4).toFloat())
+        setOnClickListener {
+            if (choices.isEmpty()) return@setOnClickListener
+            val menu = PopupMenu(context, this)
+            choices.forEachIndexed { i, c -> menu.menu.add(0, i, i, c) }
+            menu.setOnMenuItemClickListener { item ->
+                onChoose?.invoke(item.itemId)
+                true
+            }
+            menu.show()
+        }
+    }
+
+    fun show(i: Int, label: String? = null) {
+        index = i
+        val t = label ?: choices.getOrNull(i) ?: "—"
+        val s = if (arrow) "$t  ▾" else t
+        if (text.toString() != s) text = s
+    }
+}
+
+// A button that is on or off.
+class ToggleButton(context: Context, label: String, private val onColour: Int = ACCENT) : TextView(context) {
+    var on = false
+        set(v) {
+            if (field == v && background != null) return
+            field = v
+            background = rounded(if (v) onColour else CONTROL, context.dp(4).toFloat())
+            setTextColor(if (v) Color.BLACK else Color.WHITE)
+        }
+
+    init {
+        text = label
+        textSize = 13f
+        gravity = Gravity.CENTER
+        typeface = FONT_BOLD
+        maxLines = 1
+        setPadding(context.dp(8), context.dp(5), context.dp(8), context.dp(5))
+        on = false
+    }
+}
+
+fun Context.button(label: String, sizeSp: Float = 14f, onClick: () -> Unit): TextView =
+    TextView(this).apply {
+        text = label
+        textSize = sizeSp
+        gravity = Gravity.CENTER
+        typeface = FONT_BOLD
+        maxLines = 1
+        setTextColor(Color.WHITE)
+        setPadding(dp(10), dp(6), dp(10), dp(6))
+        background = rounded(CONTROL, dp(4).toFloat())
+        setOnClickListener { onClick() }
+    }
+
+// A fader with its label, for one integer parameter 0 .. hi. vertical: label below; horizontal: label at the left.
+// show() moves it from the synth unless a finger is on it; while a finger is on it the readout shows its value.
+class ParamFader(context: Context, vertical: Boolean, colour: Int, labelDp: Int = 92) : LinearLayout(context) {
+    val fader = Fader(context)
+    val label = TextView(context)
+    var hi = 127
+    var def = 0
+    var name = ""
+    var current = 0
+        private set
+    var onChange: ((Int) -> Unit)? = null
+    var formatter: (Int) -> String = { "$it" }
+    private var param: ParamDef? = null
+
+    init {
+        orientation = if (vertical) VERTICAL else HORIZONTAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        fader.vertical = vertical
+        fader.stripDp = if (vertical) 16 else 14
+        fader.accentColor = colour
+        label.textSize = if (vertical) 11f else 12f
+        label.typeface = FONT
+        label.setTextColor(TEXT_DIM)
+        label.maxLines = 1
+        label.ellipsize = TextUtils.TruncateAt.END
+        if (vertical) {
+            label.gravity = Gravity.CENTER
+            addView(fader, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(label, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        } else {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(label, LayoutParams(context.dp(labelDp), LayoutParams.WRAP_CONTENT))
+            addView(fader, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        }
+        fader.onValueChanged = { f ->
+            val v = (f * hi).roundToInt().coerceIn(0, hi)
+            if (v != current) {
+                current = v
+                onChange?.invoke(v)
+            }
+            Readout.show?.invoke("$name   ${formatter(current)}")
+        }
+        fader.onTouchChanged = { down -> Readout.show?.invoke(if (down) "$name   ${formatter(current)}" else null) }
+    }
+
+    fun setup(name: String, short: String, hi: Int, def: Int, bipolar: Boolean) {
+        this.name = name
+        this.hi = hi
+        this.def = def
+        label.text = short
+        fader.bipolar = bipolar
+        fader.defaultValue = fraction(def)
+    }
+
+    // A parameter of the core: its range, its name, its default; changes go to the core.
+    fun bind(p: ParamDef, short: String = p.short) {
+        param = p
+        setup(p.name, short, p.hi, Params.defaultOf(p), p.bipolar)
+        formatter = { v -> Synth.shown(p, v) }
+        onChange = { v -> TexturaBridge.param(p.id, v) }
+    }
+
+    fun show(v: Int) {
+        param?.let { fader.defaultValue = fraction(Params.defaultOf(it)) }   // (the defaults come after the start)
+        if (fader.touching) return
+        if (v == current && fader.value == fraction(v)) return
+        current = v
+        fader.value = fraction(v)
+    }
+
+    private fun fraction(v: Int) = if (hi == 0) 0f else v.toFloat() / hi
+}
+
+// A row of steps (HOW MANY: OFF 1 2 4 10 19 32; HOW ACTIVE: OFF 1 .. 9): tap or slide a finger along it.
+class StepRow(context: Context, private val labels: List<String>, private var colour: Int) : View(context) {
+    var value = 0
+        set(v) {
+            if (field != v) {
+                field = v
+                invalidate()
+            }
+        }
+    var onChoose: ((Int) -> Unit)? = null
+    var title = ""
+    private val density = resources.displayMetrics.density
+    private val box = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = FONT_BOLD
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11f, resources.displayMetrics)
+    }
+
+    fun setColour(c: Int) {
+        colour = c
+        invalidate()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize((24 * density).toInt(), heightMeasureSpec))
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val n = labels.size
+        val gap = 2 * density
+        val w = (width - gap * (n - 1)) / n
+        for (i in 0 until n) {
+            val x = i * (w + gap)
+            box.color = when {
+                i == 0 && value == 0 -> 0xFF555555.toInt()
+                i in 1..value -> colour
+                else -> CONTROL
+            }
+            canvas.drawRoundRect(x, 0f, x + w, height.toFloat(), 3 * density, 3 * density, box)
+            txt.color = if (i in 1..value) Color.BLACK else if (i == value) Color.WHITE else TEXT_DIM
+            canvas.drawText(labels[i], x + w / 2, height / 2 - (txt.descent() + txt.ascent()) / 2, txt)
+        }
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        val n = labels.size
+        val i = (e.x / width * n).toInt().coerceIn(0, n - 1)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                if (i != value) {
+                    value = i
+                    onChoose?.invoke(i)
+                }
+                Readout.show?.invoke("$title   ${labels[i]}")
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                Readout.show?.invoke(null)
+                if (e.actionMasked == MotionEvent.ACTION_UP) performClick()
+            }
+        }
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+}
+
+// A thin level bar (0 .. 1).
+class Meter(context: Context, private var colour: Int) : View(context) {
+    var level = 0f
+        set(v) {
+            val c = v.coerceIn(0f, 1f)
+            if (c != field) {
+                field = c
+                invalidate()
+            }
+        }
+    private val paint = Paint()
+
+    override fun onDraw(canvas: Canvas) {
+        paint.color = CONTROL
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+        paint.color = colour
+        canvas.drawRect(0f, 0f, width * level, height.toFloat(), paint)
+    }
+}
+
+// A titled panel.
+fun Context.panel(title: String, colour: Int = Color.WHITE): LinearLayout =
+    LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(PANEL, dp(6).toFloat())
+        setPadding(dp(12), dp(8), dp(12), dp(10))
+        addView(text(title, 13f, colour, bold = true).apply { setPadding(0, 0, 0, dp(6)) })
+    }
+
+// A labelled choice for one parameter of the core (horizontal: the label at the left).
+class ParamChoice(context: Context, val p: ParamDef, short: String = p.short, labelDp: Int = 92) : LinearLayout(context) {
+    val button = ChoiceButton(context, 13f)
+
+    init {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(context.text(short, 12f, TEXT_DIM), LayoutParams(context.dp(labelDp), LayoutParams.WRAP_CONTENT))
+        addView(button, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        button.choices = p.names
+        button.onChoose = { v -> TexturaBridge.param(p.id, v) }
+    }
+
+    fun show(v: Int) {
+        if (v != button.index) button.show(v)
+    }
+}
+
+// One row for any parameter: a choice or a fader. show() follows the synth.
+class ParamRow(context: Context, val p: ParamDef, colour: Int, short: String = p.short, labelDp: Int = 92) :
+    LinearLayout(context) {
+    private val choice: ParamChoice? = if (p.choice) ParamChoice(context, p, short, labelDp) else null
+    private val fader: ParamFader? = if (p.choice) null else ParamFader(context, false, colour, labelDp)
+
+    init {
+        orientation = VERTICAL
+        choice?.let { addView(it) }
+        fader?.let {
+            it.bind(p, short)
+            addView(it)
+        }
+        setPadding(0, context.dp(2), 0, context.dp(2))
+    }
+
+    fun show() {
+        val v = Synth.values.getOrElse(p.index) { 0 }
+        choice?.show(v)
+        fader?.show(v)
+    }
+}
+
+fun View.weight(w: Float, vertical: Boolean = false, marginDp: Int = 0): View {
+    val m = context.dp(marginDp)
+    layoutParams = if (vertical) {
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, w).apply { setMargins(m, m, m, m) }
+    } else {
+        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, w).apply { setMargins(m, m, m, m) }
+    }
+    return this
+}

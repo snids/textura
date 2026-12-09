@@ -28,7 +28,10 @@
 #define TEXTURA_PLUGIN_BRIDGE_H
 #include <stdint.h>
 
-#define TXP_SLOTS 16u                    /* the slots: the instances that can play at once */
+#ifndef TXP_SLOTS
+#define TXP_SLOTS 16u                    /* the slots: the instances that can play at once (the Android app builds 1:
+                                          * android/core) */
+#endif
 #define TXP_FS 44100u                    /* the app's rate: always */
 #define TXP_NPARAM_MAX 1024u             /* the host's parameters (slot_bridge.h sb_params: about 480 with 16 lanes) */
 #define TXP_STATE_MAX 81920              /* the state's JSON text (slot_bridge.h): the scene, the settings and the user

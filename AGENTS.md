@@ -53,6 +53,7 @@ still to be designed (**todo**).
 | `bench/` | `txrender` (script -> WAV), `txtest` (checks), `txbench` (CPU, calibrated to the FM-1) | yes |
 | `audition/` | Browser player (Emscripten): engine selector, per-engine sliders, keys + Web MIDI, CPU meter | yes |
 | `tools/` | `doc2md.sh` (research documents to text) | yes |
+| `android/` | The Android tablet app: `core/` (the plugin's bridge with one slot, `make android-core-test`), the Android Studio project (`android/README.md`, `NOTES.md`) | yes |
 | `build/` | All outputs (WAVs, reports, the built player) | no |
 | `.local/` | Tooling: venv, emsdk, reference material | no |
 | `.private/` | Research, plans, reports, the progress log | **never** |

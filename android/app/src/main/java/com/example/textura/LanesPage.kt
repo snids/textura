@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// LanesPage.kt
+// Page 1: the lanes, eight at a time (1-8, 9-16), each a card: its sound, HOW MANY, HOW ACTIVE, its sound's cards,
+// LEVEL and PAN, its activity. LANES - / + sets how many are in use.
+package com.example.textura
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.PopupMenu
+import android.widget.TextView
+
+val HOW_MANY = listOf("OFF", "1", "2", "4", "10", "19", "32")
+val HOW_ACTIVE = listOf("OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9")
+
+@SuppressLint("ViewConstructor")
+class LaneCard(context: Context, val lane: Int, private val onSelect: (Int) -> Unit) : LinearLayout(context) {
+    private val colour = laneColour(lane)
+    private val number = context.text("${lane + 1}", 20f, colour, bold = true)
+    private val channel = context.text("", 11f, TEXT_DIM)
+    private val sound = ChoiceButton(context, 14f)
+    private val mute = ToggleButton(context, "M", 0xFFFF6060.toInt())
+    private val solo = ToggleButton(context, "S", 0xFFFFD84A.toInt())
+    private val run = ToggleButton(context, "▶", colour)
+    private val many = StepRow(context, HOW_MANY, colour).apply { title = "L${lane + 1} HOW MANY" }
+    private val active = StepRow(context, HOW_ACTIVE, colour).apply { title = "L${lane + 1} HOW ACTIVE" }
+    private val cards = Array(8) { ParamFader(context, true, colour) }
+    private val level = ParamFader(context, true, Color.WHITE)
+    private val pan = ParamFader(context, true, Color.WHITE)
+    private val meter = Meter(context, colour)
+    private val body = LinearLayout(context)
+    private val empty = context.text("no sound: tap  SOUND ▾", 13f, TEXT_DIM).apply { gravity = Gravity.CENTER }
+    private var shownLabels = ""
+    var selectedLane = false
+        set(v) {
+            if (field == v && background != null) return
+            field = v
+            background = rounded(PANEL, context.dp(6).toFloat(), if (v) colour else 0xFF2A2A2A.toInt(), context.dp(if (v) 2 else 1))
+        }
+
+    init {
+        orientation = VERTICAL
+        setPadding(context.dp(8), context.dp(6), context.dp(8), context.dp(6))
+        selectedLane = false
+
+        val head = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val numberBox = LinearLayout(context).apply {
+            orientation = VERTICAL
+            addView(number)
+            addView(channel)
+            setOnClickListener { onSelect(lane) }
+        }
+        head.addView(numberBox, LayoutParams(context.dp(34), LayoutParams.WRAP_CONTENT))
+        sound.arrow = true
+        sound.setOnClickListener { chooseSound() }
+        head.addView(sound, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = context.dp(4) })
+        val dice = context.button("⚄", 15f) { TexturaBridge.event(TexturaBridge.EV_DICE, lane, (System.nanoTime() and 0x7FFFFFFF).toInt()) }
+        for (b in listOf<View>(dice, run, mute, solo)) {
+            head.addView(b, LayoutParams(context.dp(34), context.dp(32)).apply { marginStart = context.dp(3) })
+        }
+        run.setOnClickListener { TexturaBridge.event(TexturaBridge.EV_LANERUN, lane, if (run.on) 0 else 1) }
+        mute.setOnClickListener { TexturaBridge.event(TexturaBridge.EV_MUTE, lane, if (mute.on) 0 else 1) }
+        solo.setOnClickListener {
+            val mask = Synth.g[TexturaBridge.G_SOLO] xor (1 shl lane)
+            TexturaBridge.event(TexturaBridge.EV_SOLO, 0, mask)
+        }
+        addView(head)
+
+        many.onChoose = { v -> TexturaBridge.param(TexturaBridge.laneId(lane, TexturaBridge.PL_COUNT), v) }
+        active.onChoose = { v -> TexturaBridge.param(TexturaBridge.laneId(lane, TexturaBridge.PL_ACTIVE), v) }
+        addView(context.text("HOW MANY", 10f, TEXT_DIM).apply { setPadding(0, context.dp(4), 0, context.dp(1)) })
+        addView(many)
+        addView(context.text("HOW ACTIVE", 10f, TEXT_DIM).apply { setPadding(0, context.dp(3), 0, context.dp(1)) })
+        addView(active)
+
+        body.orientation = HORIZONTAL
+        body.setPadding(0, context.dp(6), 0, 0)
+        for (j in 0 until 8) {
+            Params.of(TexturaBridge.laneId(lane, TexturaBridge.PL_CARD0 + j))?.let { cards[j].bind(it, "") }
+            body.addView(cards[j], LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        }
+        body.addView(View(context), LayoutParams(context.dp(6), 1))
+        Params.of(TexturaBridge.laneId(lane, TexturaBridge.PL_LEVEL))?.let { level.bind(it, "LVL") }
+        Params.of(TexturaBridge.laneId(lane, TexturaBridge.PL_PAN))?.let { pan.bind(it, "PAN") }
+        body.addView(level, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        body.addView(pan, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        addView(body, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(empty, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(meter, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(4)).apply { topMargin = context.dp(4) })
+    }
+
+    // The sound browser: a family, then its sound.
+    private fun chooseSound() {
+        val menu = PopupMenu(context, sound)
+        for (f in 0 until TexturaBridge.familyCount()) {
+            val sub = menu.menu.addSubMenu(TexturaBridge.familyName(f))
+            for (s in 0 until TexturaBridge.familySize(f)) {
+                sub.add(0, f * 16 + s, s, TexturaBridge.soundName(f, s))
+            }
+        }
+        menu.setOnMenuItemClickListener { item ->
+            if (!item.hasSubMenu()) {
+                TexturaBridge.event(TexturaBridge.EV_SOUND, lane, item.itemId or TexturaBridge.SOUND_KEEP)
+                onSelect(lane)
+            }
+            true
+        }
+        menu.show()
+    }
+
+    // From the synth.
+    fun show() {
+        val l = Synth.lanes[lane]
+        val used = l[TexturaBridge.L_USED] != 0
+        val ch = l[TexturaBridge.L_CH]
+        channel.text = if (ch == 0) "OFF" else "CH $ch"
+        val name = if (used) "${Synth.laneSound[lane]}" else "SOUND"
+        sound.show(0, name)
+        mute.on = l[TexturaBridge.L_MUTE] != 0
+        solo.on = Synth.g[TexturaBridge.G_SOLO] and (1 shl lane) != 0
+        run.on = l[TexturaBridge.L_RUN] != 0
+        many.value = Synth.value(TexturaBridge.laneId(lane, TexturaBridge.PL_COUNT))
+        active.value = Synth.value(TexturaBridge.laneId(lane, TexturaBridge.PL_ACTIVE))
+        body.visibility = if (used) View.VISIBLE else View.GONE
+        empty.visibility = if (used) View.GONE else View.VISIBLE
+        many.alpha = if (used) 1f else 0.4f
+        active.alpha = if (used) 1f else 0.4f
+        if (!used) return
+        val n = l[TexturaBridge.L_NCARD].coerceIn(0, 8)
+        val labels = (0 until n).joinToString("|") { Synth.cardLabels[lane][it] }
+        if (labels != shownLabels) {
+            shownLabels = labels
+            for (j in 0 until 8) {
+                val lab = Synth.cardLabels[lane][j]
+                cards[j].visibility = if (j < n) View.VISIBLE else View.INVISIBLE
+                cards[j].label.text = lab.take(4)
+                cards[j].name = "L${lane + 1} $lab"
+            }
+        }
+        val modMask = l[TexturaBridge.L_CARDMOD]
+        for (j in 0 until n) {
+            // A card the modulation moves shows where it is now.
+            val id = TexturaBridge.laneId(lane, TexturaBridge.PL_CARD0 + j)
+            cards[j].show(if (modMask and (1 shl j) != 0) l[TexturaBridge.L_LIVE0 + j] else Synth.value(id))
+            cards[j].label.setTextColor(if (modMask and (1 shl j) != 0) ACCENT else TEXT_DIM)
+        }
+        level.show(Synth.value(TexturaBridge.laneId(lane, TexturaBridge.PL_LEVEL)))
+        pan.show(Synth.value(TexturaBridge.laneId(lane, TexturaBridge.PL_PAN)))
+    }
+
+    // The activity: its peak (0 .. 255 = -72 .. 0 dBFS).
+    fun showActivity(peak: Int) {
+        meter.level = peak / 255f
+    }
+}
+
+@SuppressLint("ViewConstructor")
+class LanesPage(context: Context, private val onSelect: (Int) -> Unit) : LinearLayout(context) {
+    val cards = Array(TexturaBridge.LANES) { k -> LaneCard(context, k, onSelect) }
+    private val rows = Array(2) { LinearLayout(context) }
+    private var bank = 0
+    private val bankButtons = listOf(context.button("LANES 1-8", 13f) { showBank(0) }, context.button("LANES 9-16", 13f) { showBank(1) })
+    private val count = context.text("", 14f, Color.WHITE, bold = true)
+
+    init {
+        orientation = VERTICAL
+        val bar = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        bankButtons.forEach { bar.addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = context.dp(6) }) }
+        bar.addView(TextView(context), LayoutParams(0, 1, 1f))
+        bar.addView(context.text("LANES IN USE", 12f, TEXT_DIM).apply { setPadding(0, 0, context.dp(8), 0) })
+        bar.addView(context.button("−", 16f) { setLanes(Synth.nlane - 1) })
+        bar.addView(count.apply { gravity = Gravity.CENTER }, LayoutParams(context.dp(40), LayoutParams.WRAP_CONTENT))
+        bar.addView(context.button("+", 16f) { setLanes(Synth.nlane + 1) })
+        addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = context.dp(4) })
+        for (r in rows) {
+            r.orientation = HORIZONTAL
+            addView(r, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        showBank(0)
+    }
+
+    private fun setLanes(n: Int) {
+        TexturaBridge.param(TexturaBridge.ID_LANES, n.coerceIn(1, TexturaBridge.LANES) - 1)
+    }
+
+    fun showBank(b: Int) {
+        bank = b
+        for (r in rows) r.removeAllViews()
+        for (i in 0 until 8) {
+            val card = cards[b * 8 + i]
+            rows[i / 4].addView(card, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
+                setMargins(context.dp(3), context.dp(3), context.dp(3), context.dp(3))
+            })
+        }
+        bankButtons.forEachIndexed { i, t ->
+            t.background = rounded(if (i == b) Color.WHITE else CONTROL, context.dp(4).toFloat())
+            t.setTextColor(if (i == b) Color.BLACK else Color.WHITE)
+        }
+        show()
+    }
+
+    // The bank that holds lane k (a lane chosen elsewhere: by the keys, SELECTED CH).
+    fun reveal(k: Int) {
+        if (k / 8 != bank) showBank(k / 8)
+    }
+
+    fun show() {
+        val n = Synth.nlane
+        count.text = "$n"
+        for (i in 0 until 8) {
+            val k = bank * 8 + i
+            val card = cards[k]
+            card.alpha = if (k < n) 1f else 0.35f
+            card.show()
+        }
+        bankButtons[1].alpha = if (n > 8) 1f else 0.5f
+    }
+
+    fun showActivity(peaks: IntArray) {
+        for (i in 0 until 8) cards[bank * 8 + i].showActivity(peaks[bank * 8 + i])
+    }
+}
