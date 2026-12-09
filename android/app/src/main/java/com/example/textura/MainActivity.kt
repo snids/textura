@@ -27,6 +27,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var movement: MovementPage
     private lateinit var presets: PresetsPage
     private lateinit var setup: SetupPage
+    private lateinit var guide: GuidePage
     private lateinit var pages: List<View>
     private lateinit var tabs: List<TextView>
     private lateinit var playAll: ToggleButton
@@ -106,8 +107,9 @@ class MainActivity : AppCompatActivity() {
         effects = EffectsPage(this)
         movement = MovementPage(this)
         presets = PresetsPage(this)
-        setup = SetupPage(this)
-        pages = listOf(lanes, effects, movement, presets, setup)
+        setup = SetupPage(this) { showPage(PAGE_GUIDE) }
+        guide = GuidePage(this) { showPage(4) }
+        pages = listOf(lanes, effects, movement, presets, setup, guide)
         pages.forEach { frame.addView(it) }
         root.addView(frame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(4) })
         return root
@@ -145,8 +147,9 @@ class MainActivity : AppCompatActivity() {
     private fun showPage(n: Int) {
         page = n
         pages.forEachIndexed { i, v -> v.visibility = if (i == n) View.VISIBLE else View.GONE }
+        val tab = if (n == PAGE_GUIDE) 4 else n     // (the guide: from SETUP, its tab lit)
         tabs.forEachIndexed { i, t ->
-            t.background = rounded(if (n == i) SELECTED else CONTROL, dp(4).toFloat())
+            t.background = rounded(if (tab == i) SELECTED else CONTROL, dp(4).toFloat())
             t.setTextColor(TEXT)
         }
         if (Synth.rev >= -1) showAll()
@@ -175,5 +178,9 @@ class MainActivity : AppCompatActivity() {
             3 -> presets.show()
             4 -> setup.show()
         }
+    }
+
+    companion object {
+        const val PAGE_GUIDE = 5    // the MIDI guide (no tab: SETUP's button opens it)
     }
 }

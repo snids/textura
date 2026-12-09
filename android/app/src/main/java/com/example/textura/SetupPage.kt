@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SetupPage.kt
 // Page 5: MIDI (each lane's channel, SELECTED CH, FX CHANNEL, what SELECTED CH's keys do), the keys' scale, the tempo
-// (the app's own, or the MIDI clock it follows), and the monitor: audio, load, MIDI arriving.
+// (the app's own, or the MIDI clock it follows), and the monitor: audio, load, MIDI arriving. MIDI GUIDE opens the
+// guide page (GuidePage.kt).
 package com.example.textura
 
 import android.annotation.SuppressLint
@@ -9,10 +10,9 @@ import android.content.Context
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.TextView
 
 @SuppressLint("ViewConstructor")
-class SetupPage(context: Context) : ColumnsPage(context) {
+class SetupPage(context: Context, private val onGuide: () -> Unit) : ColumnsPage(context) {
     private val tempo = context.text("", 22f, TEXT, bold = true)
     private val clock = context.text("", 12f, TEXT_DIM)
     private val audio = context.text("", 13f, TEXT_SOFT)
@@ -34,7 +34,8 @@ class SetupPage(context: Context) : ColumnsPage(context) {
         val others = midiParams.filter { !it.name.startsWith("MIDI LANE") }
         val midi = ModulePanel(context, "MIDI IN", others, SKY, 140)
         val chans = ModulePanel(context, "LANE CHANNELS", lanesCh, SKY, 140)
-        column(1f, chans)
+        val guide = context.button("MIDI GUIDE: CHANNELS, NOTES, CCs  ▸", 14f) { onGuide() }
+        column(1f, guide, chans)
         column(1f, midi, panel("Keys", "KEYS (PLAY MODE AND SCALE)", LEAF), tempoPanel())
         column(1f, monitorPanel())
     }
@@ -72,17 +73,6 @@ class SetupPage(context: Context) : ColumnsPage(context) {
         p.addView(last)
         p.addView(context.text("CONNECTED", 12f, TEXT_DIM, bold = true).apply { setPadding(0, context.dp(8), 0, context.dp(2)) })
         p.addView(ports)
-        p.addView(TextView(context).apply {
-            text = "MidiSeq and other apps play \"Textura Synth\"; USB and Bluetooth controllers are opened by themselves. " +
-                "Lane n listens on its channel; notes on SELECTED CH play the selected lane. A note plays a stopped lane while it is " +
-                "held (its ▶ lit); a lane started with ▶ plays on. With MIDI KEYS at FM-1 KEYS, " +
-                "F3 .. G5 there are the FM-1's keys (lanes, HOW MANY, HOW ACTIVE). CC 7 LEVEL, 10 PAN, 20 ENGINE, " +
-                "21 HOW MANY, 22 HOW ACTIVE, 14-19 and 23-24 the cards; the effects on FX CHANNEL. MIDI clock leads " +
-                "the tempo while it runs."
-            textSize = 12f
-            setTextColor(TEXT_DIM)
-            setPadding(0, context.dp(10), 0, 0)
-        })
         return p
     }
 
