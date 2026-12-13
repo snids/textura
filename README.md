@@ -1,5 +1,9 @@
 # Textura
 
+> **Android tablet app — open in Android Studio:** clone this repo, then **File → Open** the **`android`** folder
+> inside it (not the top folder). Let Gradle sync, accept the SDK / NDK / CMake installs, pick the tablet, ▶ Run.
+> Details: [`android/README.md`](android/README.md).
+
 **A texture synthesizer for the M-VAVE FM-1: rain, streams, fire, sand and stones, ice, wood, wind, storms, insects
 and birds, computed live, placed binaurally on headphones.**
 
