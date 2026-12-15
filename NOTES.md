@@ -25,6 +25,8 @@ checklist are in `android/README.md`.
 - The matrix's SPREAD: dim it on a slot whose target is not ALL LANES or whose source is not an LFO (it does nothing
   there). With 16 lanes, full SPREAD (90 degrees a lane) puts lanes 1, 5, 9, 13 in step; about 25 % spreads all 16
   over one cycle.
+- Fader movement with the modulation, as in the Mutables app: a fader whose parameter the matrix (or an LFO)
+  modulates moves with the modulated value as it plays, not only its set value, so the movement is seen.
 
 ## Testing checklist
 
