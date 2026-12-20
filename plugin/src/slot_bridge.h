@@ -78,6 +78,11 @@
 #define SB_SCN_V1_HEX (2u * sizeof(scn_v1_t))   /* (a state of before: the FM-1's four-lane scene record) */
 #define SB_USER_HEX (SCN_NU * 2u * sizeof(scn_t))   /* the user scenes, all sixteen saved */
 _Static_assert(SB_SCN_HEX + SB_USER_HEX + 2048u < TXP_STATE_MAX, "the state fits bridge.h TXP_STATE_MAX");
+#ifdef SC_FREE_CNT
+#define SB_LANE_SET(i) ((i) == PL_TRIG)  /* (a lane's setting kept on an empty lane too, as GROOVE's and EFFECTS OFF) */
+#else
+#define SB_LANE_SET(i) 0
+#endif
 #define SB_KEY0 53u                      /* KEYS: F3, the FM-1's first key (notes.c) */
 
 typedef struct { uint8_t kind, x; uint32_t at, a; int32_t v; } sb_ev_t;   /* x: at is an app frame x 256 (exact) */
@@ -220,6 +225,9 @@ static void sb_tab_make(void)
 #ifdef TX_LANE_FX
         sb_tab_add(PID(s, PL_FXOFF), 15u, 0, 0, mod, pfx, "EFFECTS OFF");
 #endif
+#ifdef SC_FREE_CNT
+        sb_tab_add(PID(s, PL_TRIG), 1u, 0, 1, mod, pfx, "TRIGGER");
+#endif
     }
     for (i = 0; i < PGX_LANE; i++) {    /* (params.c p_gx: a global index from PGX_LANE up would find a lane's
                                          * GROOVE PART / CYCLE, and p_set would write past pv_glob) */
@@ -310,7 +318,7 @@ static int32_t sb_value(const txp_param_t *p)   /* a host parameter's value now 
     int32_t v, h;
     if (p->id == TXP_ID_PRESET) return sbx.last_fact;
     if (p->id == TXP_ID_KEYS) return sbx.keys;
-    if (P_IS_LANE(P_SCOPE(p->id)) && P_IDX(p->id) != PL_GPART && P_IDX(p->id) != PL_GCYC && P_IDX(p->id) != PL_FXOFF && sc.snd[P_LANE_OF(P_SCOPE(p->id))] < 0)
+    if (P_IS_LANE(P_SCOPE(p->id)) && P_IDX(p->id) != PL_GPART && P_IDX(p->id) != PL_GCYC && P_IDX(p->id) != PL_FXOFF && !SB_LANE_SET(P_IDX(p->id)) && sc.snd[P_LANE_OF(P_SCOPE(p->id))] < 0)
         return P_IDX(p->id) == PL_PAN ? 64 : P_IDX(p->id) == PL_LEVEL ? 100 : 0;   /* an empty lane: what it plays, nothing
                                           * (its pan and cards of before are no part of a scene: a state loaded into another
                                           * instance would read others) */
@@ -561,7 +569,7 @@ static void sb_publish(void)
             sbx.ptx_v[i] = (int16_t)v;
             t[0] = 0;
             if (p->id >= TXP_ID_OWN0) { if (sb_text(p->id, v, t, sizeof t)) snprintf(t, sizeof t, "%d", (int)v); }
-            else if (P_IS_LANE(P_SCOPE(p->id)) && P_IDX(p->id) != PL_GPART && P_IDX(p->id) != PL_GCYC && P_IDX(p->id) != PL_FXOFF && sc.snd[P_LANE_OF(P_SCOPE(p->id))] < 0) {}
+            else if (P_IS_LANE(P_SCOPE(p->id)) && P_IDX(p->id) != PL_GPART && P_IDX(p->id) != PL_GCYC && P_IDX(p->id) != PL_FXOFF && !SB_LANE_SET(P_IDX(p->id)) && sc.snd[P_LANE_OF(P_SCOPE(p->id))] < 0) {}
             else if (p_valid(p->id)) {
                 un = p_text(p->id, t);
                 if (un) { size_t n = strlen(t); snprintf(t + n, sizeof t - n, " %s", un); }
@@ -853,14 +861,15 @@ static uint32_t sb_room(void)
     return SB_Q - (atomic_load_explicit(&sbx.qw, memory_order_relaxed) - atomic_load_explicit(&sbx.qr, memory_order_acquire));
 }
 #ifdef SC_FREE_CNT
-/* The Android app's gate (SC_FREE_CNT): a note on a lane's channel (on SELECTED CH: the selected lane) starts the lane
- * as its PLAY does, and its last note let go stops it again; a lane already playing when the note came (its own PLAY)
- * is left as it is, and its PLAY pressed takes the lane back from the gate. The note itself then plays as before
- * (notes.c nt_midi: its pitch and velocity shape the sound's events). */
+/* The Android app's gate (SC_FREE_CNT): each lane's TRIGGER (params.c PL_TRIG). FREE (0, the default): the lane plays
+ * while its PLAY is on; notes on its channel shape its events but never start or stop it. MIDI (1): a note on the lane's
+ * channel starts it, its last note let go stops it (the tails ring out); its PLAY does nothing, and anything else that
+ * starts it (PLAY ALL, a scene) is undone at the next pass (sb_gate_hold), the sound browser's preview apart. The note
+ * itself then plays as before (notes.c nt_midi: its pitch and velocity shape the sound's events). */
 _Static_assert(SC_N <= 16u, "the gate's lane masks are 16 bits");
 static uint16_t sb_gl[16][128];          /* (channel, note) held: the lanes it reaches */
 static uint8_t sb_gn[SC_N];              /* notes held on each lane */
-static uint32_t sb_gated;                /* the lanes the gate started */
+static uint32_t sb_gated;                /* the lanes the gate holds */
 static void sb_gate(uint8_t st, uint8_t d1, uint8_t d2)
 {
     uint32_t ch = st & 15u, ty = st & 0xF0u, n = d1 & 127u, m, k;
@@ -869,9 +878,10 @@ static void sb_gate(uint8_t st, uint8_t d1, uint8_t d2)
         if (sb_gl[ch][n]) return;        /* (held already: a repeat) */
         m = ch + 1u == nt_selch ? 1u << sc.sel : nt_ch_lanes(ch);
         for (k = 0; k < SC_N; k++) {
-            if (!(m >> k & 1u) || sc.snd[k] < 0) { m &= ~(1u << k); continue; }
+            if (!(m >> k & 1u) || sc.snd[k] < 0 || !p_trig[k]) { m &= ~(1u << k); continue; }
             if (sb_gn[k] < 255u) sb_gn[k]++;
-            if (!sc.run[k]) { sc_run(k, 1); sb_gated |= 1u << k; sbx.rev++; }
+            if (!sc.run[k]) { sc_run(k, 1); sbx.rev++; }
+            sb_gated |= 1u << k;
         }
         sb_gl[ch][n] = (uint16_t)m;
         return;
@@ -882,6 +892,17 @@ static void sb_gate(uint8_t st, uint8_t d1, uint8_t d2)
         if (m >> k & 1u && sb_gn[k] && !--sb_gn[k] && sb_gated >> k & 1u) {
             sc_run(k, 0); sb_gated &= ~(1u << k); sbx.rev++;
         }
+}
+static void sb_gate_hold(void)           /* after each pass: a MIDI lane plays only while the gate holds it */
+{
+    uint32_t k;
+    for (k = 0; k < SC_N; k++) {
+        if (!p_trig[k] || sc.snd[k] < 0) {   /* (FREE now, or emptied: the gate lets it go, it plays on as it is) */
+            sb_gated &= ~(1u << k); sb_gn[k] = 0;
+            continue;
+        }
+        if (sc.run[k] && !(sb_gated >> k & 1u) && !(sbp.on && sbp.k == k)) { sc_run(k, 0); sbx.rev++; }
+    }
 }
 static void sb_gate_off(void)            /* every note let go: the lanes the gate started stop */
 {
@@ -1073,8 +1094,7 @@ static void sb_events(int timed)
         } else if (e->kind == TXP_EV_LANERUN) {   /* (STOP ALL / PLAY ALL for one lane: sc_all_toggle's own steps) */
             uint32_t k = e->a;
 #ifdef SC_FREE_CNT
-            if (k < SC_N && sc.snd[k] >= 0) {   /* (the settings stay; the gate lets the lane go) */
-                sb_gated &= ~(1u << k);
+            if (k < SC_N && sc.snd[k] >= 0 && !p_trig[k]) {   /* (the settings stay; a MIDI lane: notes only) */
                 if ((e->v != 0) != (sc.run[k] != 0)) { sc_run(k, e->v != 0); scn_touch(); }
             }
             if (0)
@@ -1212,6 +1232,9 @@ static void sb_pass(void)                /* one pass of the app: the FM-1 keys a
     sb_solo();
     sb_scene_mem();
     sb_pv_cards();
+#ifdef SC_FREE_CNT
+    sb_gate_hold();
+#endif
 }
 static void sb_step(void)
 {

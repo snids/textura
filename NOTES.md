@@ -53,3 +53,9 @@ See `android/README.md` (Testing checklist). Report load and peak (SETUP) with 1
   and the reverb as sends; the lane param `PL_FXOFF` (params.c, scenes.c). `lane_fx_mix` checks it sample for sample.
   Cost: each switched set with DRIVE or FILTER on runs its own; 16 lanes in 15 sets, all effects on: host load 5 % ->
   ~10 %. Check the tablet's load with a few lanes switched.
+- 2026-12-20: each lane's PLAYS (LANES): ▶ FREE (plays while ▶ is on; notes never start it) or MIDI NOTES (plays while
+  a note on its channel is held; ▶ and PLAY ALL start nothing). The lane param `PL_TRIG` (51), saved with the scene;
+  the bridge's gate (plugin/src/slot_bridge.h sb_gate, sb_gate_hold). SETUP's MIDI IN is one panel: ONE CHANNEL or A
+  CHANNEL PER LANE; SELECTED CH, FX CHANNEL and MIDI KEYS are gone from the app (SELECTED CH always OFF, the effects'
+  CCs on any channel). App build only (`SC_FREE_CNT`); the FM-1 and the plugin unchanged. `make android-core-test`
+  covers it; Kotlin compiled against android.jar (androidx left out), Gradle not run.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // GuidePage.kt
-// The MIDI guide (opened from SETUP): how MIDI reaches the app (the channels, the notes' gate, SELECTED CH, FX CHANNEL,
-// MIDI KEYS, program change, clock) and every CC: the lanes', the effects' and globals', the matrix's sources, NRPN.
+// The MIDI guide (opened from SETUP): how MIDI reaches the app (the channels, how notes play a lane, program change,
+// clock) and every CC: the lanes', the effects' and globals', the matrix's sources, NRPN.
 package com.example.textura
 
 import android.annotation.SuppressLint
@@ -27,30 +27,20 @@ class GuidePage(context: Context, private val onBack: () -> Unit) : LinearLayout
                     "controllers are opened by themselves; SETUP's monitor lights each channel as MIDI arrives.")),
             section("CHANNELS", SKY,
                 table(listOf(
-                    "Lane n's channel" to "Notes, CCs and NRPNs for that lane (lane n on channel n at first). Two " +
-                        "lanes on one channel both listen; OFF: the lane listens to nothing.",
-                    "SELECTED CH" to "Notes play the selected lane, whichever it is (channel 1 at first).",
-                    "FX CHANNEL" to "CCs and NRPNs for the effects, the tempo, the groove and the scale (channel 5 " +
-                        "at first).",
+                    "ONE CHANNEL" to "Every lane listens on one channel (SETUP): one keyboard or track plays them all.",
+                    "PER LANE" to "Lane n on channel n at first; each can be changed, or OFF (it listens to nothing). " +
+                        "Two lanes on one channel both listen.",
+                    "Any channel" to "The effects', tempo's, groove's and scale's CCs.",
                     "Channel 1" to "Program change: a preset."))),
-            section("NOTES", SKY,
-                para("A note on a lane's channel plays a stopped lane while it is held: its ▶ lights, and the last " +
-                    "note let go stops it (the tails ring out). A lane started with ▶ plays on through notes; ▶ " +
-                    "pressed while a note holds the lane takes it back. ALL OFF stops what notes started."),
-                para("A note's pitch and velocity shape the lane's events: a drop gets bigger as you go down, a bird " +
-                    "sings higher as you go up. Notes play as sent (SCALE acts on the FM-1 keys only)."),
-                para("HOW MANY and HOW ACTIVE (CC 21, 22) are settings: they never start or stop a lane. With HOW " +
-                    "ACTIVE low the notes are most of what you hear; high, the lane's own cloud is.")),
-            section("SELECTED CH", SKY,
-                para("For playing live from one keyboard: tap a lane's number to select it and the keyboard plays " +
-                    "that lane, without changing its channel. It takes its channel's notes from the lanes set to it: " +
-                    "with MidiSeq sending each lane its own channel, set it to OFF (or to a channel no lane uses).")),
-            section("MIDI KEYS", SKY,
+            section("NOTES: EACH LANE'S PLAYS", SKY,
                 table(listOf(
-                    "PLAY" to "SELECTED CH's notes play the selected lane (the default).",
-                    "FM-1 KEYS" to "On SELECTED CH, F3 .. G5 are the FM-1's 27 keys: F3 .. E4 HOW MANY, F4 .. G5 HOW " +
-                        "ACTIVE, the black keys select lanes 1-4 (held: mute), F#5 MUTE ALL; the black keys above G5 " +
-                        "select lanes 5-16.")))
+                    "▶ FREE" to "The lane plays while its ▶ is on (the default). A note never starts or stops it.",
+                    "MIDI NOTES" to "The lane plays while a note on its channel is held: its ▶ lights, and the last " +
+                        "note let go stops it (the tails ring out). ▶ and PLAY ALL do not start it.")),
+                para("A note's pitch and velocity shape the lane's events either way: a drop gets bigger as you go " +
+                    "down, a bird sings higher as you go up. Notes play as sent (SCALE acts on the FM-1 keys only)."),
+                para("HOW MANY and HOW ACTIVE (CC 21, 22) are settings: they never start or stop a lane. With HOW " +
+                    "ACTIVE low the notes are most of what you hear; high, the lane's own cloud is."))
         ), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         cols.addView(column(
             section("LANE CCs (ON THE LANE'S CHANNEL)", LEAF,
@@ -75,18 +65,18 @@ class GuidePage(context: Context, private val onBack: () -> Unit) : LinearLayout
                 para("On any channel that listens: CC 99 the scope, CC 98 the index, CC 6 the value (0-127 over the " +
                     "whole range)."),
                 table(listOf(
-                    "0 - 3" to "lanes 1-4: 0 SOUND, 1 HOW MANY, 2 HOW ACTIVE, 3 LEVEL, 4 PAN, 8-15 the cards",
+                    "0 - 3" to "lanes 1-4: 0 SOUND, 1 HOW MANY, 2 HOW ACTIVE, 3 LEVEL, 4 PAN, 8-15 the cards, 51 PLAYS (0-63 ▶ FREE, 64-127 MIDI NOTES)",
                     "16 - 27" to "lanes 5-16, the same",
-                    "4" to "the globals (68-79 LANE 5-16 CHANNEL, 80 FX CHANNEL, 81 LANES)",
+                    "4" to "the globals (62-65 LANE 1-4 CHANNEL, 68-79 LANE 5-16 CHANNEL, 81 LANES)",
                     "5" to "LFO n × 16 + 0 SHAPE, 1 RATE, 2 SYNC, 3 MODE, 4 PHASE, 5 WIDTH, 6 JITTER, 7 FADE, " +
                         "8 RESTART, 9 LEVEL",
                     "6" to "ENV n × 16 + 0 TRIGGER .. 7 LOOP; FOLLOW n: 32 + n × 16 + 0 INPUT .. 3 GAIN",
                     "7" to "matrix slot × 4 + 0 SOURCE, 1 TARGET, 2 DEPTH, 3 SPREAD; 64 the MOD CC")))
         ), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         cols.addView(column(
-            section("EFFECT AND GLOBAL CCs (ON FX CHANNEL)", SAND,
-                para("A CC's 0-127 covers the whole range. Lane 5 shares channel 5 at first: the numbers differ, so " +
-                    "both work."),
+            section("EFFECT AND GLOBAL CCs (ON ANY CHANNEL)", SAND,
+                para("A CC's 0-127 covers the whole range. The numbers differ from the lanes' CCs, so both work on " +
+                    "a lane's channel."),
                 table(listOf(
                     "95" to "COMP on (≥ 64) / off",
                     "115 116 117" to "COMP THR / ATTACK / REL",

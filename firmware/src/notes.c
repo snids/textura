@@ -30,7 +30,8 @@
  * MIDI notes (nt_midi): on SELECTED CH (MIDI IN: ALGORITHM; default 1) the selected lane, as before; on a lane's own
  * MIDI CH (MIDI IN: K1..K4; default lane n on channel n, the channel its CCs come on: params.c) that lane; two lanes on
  * one channel both; SELECTED CH wins over a lane on the same channel (OFF: none). A note held keeps where it went, so
- * its note off finds it whatever changed since.
+ * its note off finds it whatever changed since. The Android app's build (SC_FREE_CNT) has no SELECTED CH (always OFF)
+ * and starts a lane by notes only at its TRIGGER MIDI (plugin/src/slot_bridge.h sb_gate).
  *
  * Main loop only. */
 
@@ -93,7 +94,11 @@ static uint32_t nt_key_note(uint32_t k, int32_t oct)
 }
 
 /* ---- MIDI notes: the channels (0 OFF, 1 .. 16; settings) and the notes held */
+#ifdef SC_FREE_CNT
+static uint8_t nt_selch = 0u, nt_lch[SC_N] = {1u, 2u, 3u, 4u};   /* (the app's: no SELECTED CH, params.c) */
+#else
 static uint8_t nt_selch = 1u, nt_lch[SC_N] = {1u, 2u, 3u, 4u};
+#endif
 #define NT_MQ 24u
 static struct { uint8_t ch, in, lane, out; } nt_mq[NT_MQ];
 static uint32_t nt_mn;

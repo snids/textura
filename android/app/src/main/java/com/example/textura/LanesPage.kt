@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LanesPage.kt
-// Page 1: the lanes, six at a time (1-6, 7-12, 13-16), each a card: its sound, HOW MANY, HOW ACTIVE, its sound's cards,
-// LEVEL and PAN, its activity. LANES - / + sets how many are in use.
+// Page 1: the lanes, six at a time (1-6, 7-12, 13-16), each a card: its sound, HOW MANY, HOW ACTIVE, how it plays
+// (▶ FREE: while ▶ is on; MIDI NOTES: while a note on its channel is held), its sound's cards, LEVEL and PAN, its
+// activity. LANES - / + sets how many are in use.
 package com.example.textura
 
 import android.annotation.SuppressLint
@@ -12,7 +13,7 @@ import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 
-// HOW MANY and HOW ACTIVE: settings, never a start or a stop (only ▶ and a MIDI note play a lane). Step i is the core's i + 1.
+// HOW MANY and HOW ACTIVE: settings, never a start or a stop (only ▶, or a MIDI note on a MIDI NOTES lane, plays a lane). Step i is the core's i + 1.
 val HOW_MANY = listOf("1", "2", "4", "10", "19", "32")
 val HOW_ACTIVE = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9")
 
@@ -27,6 +28,10 @@ class LaneCard(context: Context, val lane: Int, private val onSelect: (Int) -> U
     private val run = ToggleButton(context, "▶", colour)
     private val many = StepRow(context, HOW_MANY, colour).apply { title = "L${lane + 1} HOW MANY" }
     private val active = StepRow(context, HOW_ACTIVE, colour).apply { title = "L${lane + 1} HOW ACTIVE" }
+    private val free = ToggleButton(context, "▶ FREE", colour)
+    private val midi = ToggleButton(context, "MIDI NOTES", colour)
+    private var trigSet = -1                 // (just chosen: shown until the snapshot has it)
+    private var trigAt = 0L
     private val cards = Array(8) { ParamFader(context, true, colour) }
     private val level = ParamFader(context, true, TEXT)
     private val pan = ParamFader(context, true, TEXT)
@@ -65,7 +70,8 @@ class LaneCard(context: Context, val lane: Int, private val onSelect: (Int) -> U
             b.includeFontPadding = false
             head.addView(b, LayoutParams(context.dp(40), context.dp(36)).apply { marginStart = context.dp(4) })
         }
-        run.setOnClickListener { TexturaBridge.event(TexturaBridge.EV_LANERUN, lane, if (run.on) 0 else 1) }
+        // (a MIDI NOTES lane: its notes play it, ▶ only shows it)
+        run.setOnClickListener { if (!midiTrig()) TexturaBridge.event(TexturaBridge.EV_LANERUN, lane, if (run.on) 0 else 1) }
         mute.setOnClickListener { TexturaBridge.event(TexturaBridge.EV_MUTE, lane, if (mute.on) 0 else 1) }
         solo.setOnClickListener {
             val mask = Synth.g[TexturaBridge.G_SOLO] xor (1 shl lane)
@@ -79,6 +85,15 @@ class LaneCard(context: Context, val lane: Int, private val onSelect: (Int) -> U
         addView(many)
         addView(context.text("HOW ACTIVE", 10f, TEXT_DIM).apply { setPadding(0, context.dp(3), 0, context.dp(1)) })
         addView(active)
+        addView(context.text("PLAYS", 10f, TEXT_DIM).apply { setPadding(0, context.dp(3), 0, context.dp(1)) })
+        val trig = LinearLayout(context).apply { orientation = HORIZONTAL }
+        for ((i, b) in listOf(free, midi).withIndex()) {
+            b.textSize = 11f
+            b.setPadding(0, 0, 0, 0)
+            b.setOnClickListener { setTrig(i) }
+            trig.addView(b, LayoutParams(0, context.dp(24), 1f).apply { if (i == 0) marginEnd = context.dp(2) })
+        }
+        addView(trig)
 
         body.orientation = HORIZONTAL
         body.setPadding(0, context.dp(6), 0, 0)
@@ -97,6 +112,26 @@ class LaneCard(context: Context, val lane: Int, private val onSelect: (Int) -> U
         addView(body, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         addView(empty, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         addView(meter, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(4)).apply { topMargin = context.dp(4) })
+    }
+
+    private fun setTrig(v: Int) {
+        TexturaBridge.param(TexturaBridge.laneId(lane, TexturaBridge.PL_TRIG), v)
+        trigSet = v
+        trigAt = android.os.SystemClock.uptimeMillis()
+        showTrig()
+    }
+
+    private fun midiTrig(): Boolean {
+        if (trigSet >= 0 && android.os.SystemClock.uptimeMillis() - trigAt < 400) return trigSet == 1
+        trigSet = -1
+        return Synth.value(TexturaBridge.laneId(lane, TexturaBridge.PL_TRIG)) != 0
+    }
+
+    private fun showTrig() {
+        val m = midiTrig()
+        free.on = !m
+        midi.on = m
+        run.alpha = if (m) 0.45f else 1f
     }
 
     // The sound browser: a family, then its sound.
@@ -131,6 +166,7 @@ class LaneCard(context: Context, val lane: Int, private val onSelect: (Int) -> U
         run.on = l[TexturaBridge.L_RUN] != 0
         many.value = (Synth.value(TexturaBridge.laneId(lane, TexturaBridge.PL_COUNT)) - 1).coerceIn(0, HOW_MANY.size - 1)
         active.value = (Synth.value(TexturaBridge.laneId(lane, TexturaBridge.PL_ACTIVE)) - 1).coerceIn(0, HOW_ACTIVE.size - 1)
+        showTrig()
         body.visibility = if (used) View.VISIBLE else View.GONE
         empty.visibility = if (used) View.GONE else View.VISIBLE
         many.alpha = if (used) 1f else 0.4f

@@ -209,43 +209,83 @@ static int check(void)
     snap();
     CHECK(!sn.ui.lane[1].run && pv(TXP_ID_LANE(1, TXP_PL_COUNT)) == 5, "STOP keeps the settings (%d)", pv(TXP_ID_LANE(1, TXP_PL_COUNT)));
 
-    /* the gate: a note on lane 2's channel plays it, its note off stops it; a lane already playing plays on */
+    /* TRIGGER FREE (the default): a note never starts a stopped lane */
     txa_midi(0x91, 60, 100, 0);
     settle(4);
     snap();
-    CHECK(sn.ui.lane[1].run, "note on: lane 2 plays");
+    CHECK(!sn.ui.lane[1].run, "FREE: a note starts no lane");
+    txa_midi(0x81, 60, 0, 0);
+    settle(4);
+    /* TRIGGER MIDI: a note on lane 2's channel plays it, its last note off stops it; PLAY does nothing */
+    txa_param(TXP_ID_LANE(1, TXP_PL_TRIG), 1);
+    settle(4);
+    snap();
+    CHECK(pv(TXP_ID_LANE(1, TXP_PL_TRIG)) == 1, "lane 2 TRIGGER MIDI (%d)", pv(TXP_ID_LANE(1, TXP_PL_TRIG)));
+    txa_event(TXP_EV_LANERUN, 1, 1);
+    settle(4);
+    snap();
+    CHECK(!sn.ui.lane[1].run, "MIDI: PLAY starts nothing");
+    txa_midi(0x91, 60, 100, 0);
+    settle(4);
+    snap();
+    CHECK(sn.ui.lane[1].run, "MIDI: note on, lane 2 plays");
     txa_midi(0x91, 64, 100, 0);
     txa_midi(0x81, 60, 0, 0);
     settle(4);
     snap();
-    CHECK(sn.ui.lane[1].run, "one of two notes off: plays on");
+    CHECK(sn.ui.lane[1].run, "MIDI: one of two notes off, plays on");
     txa_midi(0x91, 64, 0, 0);
     settle(4);
     snap();
-    CHECK(!sn.ui.lane[1].run, "last note off: lane 2 stopped");
-    txa_event(TXP_EV_LANERUN, 1, 1);
-    txa_midi(0x91, 60, 100, 0);
-    txa_midi(0x81, 60, 0, 0);
+    CHECK(!sn.ui.lane[1].run, "MIDI: last note off, lane 2 stopped");
+    txa_event(TXP_EV_LANERUN, 0, 0);
     settle(4);
+    txa_event(TXP_EV_REC, 0, 0);   /* (PLAY ALL: a MIDI lane stays stopped) */
+    settle(8);
     snap();
-    CHECK(sn.ui.lane[1].run, "its own PLAY: a note off leaves it playing");
-    txa_event(TXP_EV_LANERUN, 1, 0);
+    CHECK(!sn.ui.lane[1].run && sn.ui.lane[0].run, "PLAY ALL: the MIDI lane stays stopped (%d), lane 1 plays (%d)",
+          sn.ui.lane[1].run, sn.ui.lane[0].run);
+    txa_event(TXP_EV_REC, 0, 0);
+    txa_event(TXP_EV_LANERUN, 0, 1);
     txa_midi(0x91, 62, 100, 0);
     settle(4);
     txa_all_off();
     settle(4);
     snap();
     CHECK(!sn.ui.lane[1].run, "ALL OFF stops the gate's lane");
+    /* one channel for every lane: lanes 1 and 2 on channel 1, a note plays the MIDI lane only */
+    txa_param(TXP_ID_LCH(1), 1);
+    settle(4);
+    txa_midi(0x90, 60, 100, 0);
+    settle(4);
+    snap();
+    CHECK(sn.ui.lane[1].run, "lane 2 on channel 1: a note there plays it");
+    txa_midi(0x80, 60, 0, 0);
+    settle(4);
+    snap();
+    CHECK(!sn.ui.lane[1].run, "and its note off stops it");
+    /* the effects' CCs on any channel (no FX CHANNEL): CC 91 (REVERB MIX) on channel 9 */
+    txa_midi(0xB8, 91, 50, 0);
+    settle(20);
+    snap();
+    CHECK(pv(TXP_ID_GLOB(0x11)) != 77, "an effect CC on channel 9 is heard (REVERB MIX %d)", pv(TXP_ID_GLOB(0x11)));
+    txa_param(TXP_ID_GLOB(0x11), 77);
+    txa_param(TXP_ID_LCH(1), 2);
+    txa_param(TXP_ID_LANE(1, TXP_PL_TRIG), 0);
+    settle(20);
 
     lane_fx();
 
     /* the state: saved, changed, loaded back: the same values. (Read with audio stopped: while it runs, the audio
      * thread captures the state, and here this thread is the audio thread; threads tests that way) */
+    txa_param(TXP_ID_LANE(3, TXP_PL_TRIG), 1);   /* (an empty lane's TRIGGER: kept too) */
+    settle(20);
     txa_audio_stop();
     CHECK(txa_state_get(st, sizeof st) > 0, "state get");
     CHECK(!txa_audio_start(RATE), "start again");
     txa_param(TXP_ID_LANE(0, TXP_PL_LEVEL), 5);
     txa_param(TXP_ID_LANE(0, TXP_PL_FXOFF), 0);
+    txa_param(TXP_ID_LANE(3, TXP_PL_TRIG), 0);
     txa_midi(0xC0, 7, 0, 0);
     settle(400);
     CHECK(!txa_state_set(st), "state set");
@@ -255,6 +295,7 @@ static int check(void)
     CHECK(pv(TXP_ID_LANE(0, TXP_PL_LEVEL)) == 127, "state back: lane 1 LEVEL %d", pv(TXP_ID_LANE(0, TXP_PL_LEVEL)));
     CHECK(pv(TXP_ID_LANE(0, TXP_PL_FXOFF)) == (TXP_FXOFF_DRIVE | TXP_FXOFF_DELAY), "state back: lane 1 effects off %d",
           pv(TXP_ID_LANE(0, TXP_PL_FXOFF)));
+    CHECK(pv(TXP_ID_LANE(3, TXP_PL_TRIG)) == 1, "state back: lane 4 TRIGGER MIDI (%d)", pv(TXP_ID_LANE(3, TXP_PL_TRIG)));
     CHECK(txa_state_set("{\"textura\":\"2\",\"scene\":\"00zz\"}") != 0, "a broken state refused");
     CHECK(txa_state_set("not json") != 0, "not json refused");
 

@@ -107,7 +107,7 @@ typedef char p_lanes_fit[SC_N <= 16u ? 1 : -1];
 #endif
 #define NOID_P 0xFFFFu
 enum { PL_SOUND, PL_COUNT, PL_ACTIVE, PL_LEVEL, PL_PAN, PL_CARD0 = 8, PL_ODRIVE0 = 32, PL_OFILTER0 = 36, PL_GPART = 48,
-       PL_GCYC, PL_FXOFF };   /* (PL_OFILTER0:
+       PL_GCYC, PL_FXOFF, PL_TRIG };   /* (PL_OFILTER0:
                                                  * the retired lane FILTER's ids, 36 .. 41) */
 enum { PG_GRAIN0 = 0, PG_GSYNC = 12, PG_REVERB0 = 16, PG_COMP0 = 26, PG_BPM = 32, PG_FINE, PG_STATUS, PG_RUN, PG_TAP,
        PG_SCNTEMPO, PG_SCNFX, PG_CLOCK = 40, PG_INUSB, PG_INTRS, PG_OUT, PG_COLOR, PG_OUTPUT, PG_BINAMT, PG_BINHEAD, PG_DRIVE0 = 48, PG_MF0 = 52, PG_N_ = 56,
@@ -136,7 +136,11 @@ static int p_lch_lane(uint32_t i)               /* the lane whose channel global
     return -1;
 }
 static uint8_t p_chg = 5u;                      /* FX CHANNEL (1-based; 0 OFF) */
+#ifdef SC_FREE_CNT
+#define P_CH_IS_GLOBAL(ch) ((void)(ch), 1)        /* (the app's: the globals' CCs on any channel; FX CHANNEL unused) */
+#else
 #define P_CH_IS_GLOBAL(ch) ((ch) + 1u == p_chg)
+#endif
 #else
 #define P_CH_GLOBAL 4u                          /* MIDI channel 5 (0-based 4) */
 #define P_CH_IS_GLOBAL(ch) ((ch) == P_CH_GLOBAL)
@@ -290,6 +294,11 @@ static const p_gx_t PGX[] = {
     {PGX_LANE | PL_FXOFF, "EFFECTS OFF", 15, F_NUM, 0},   /* (the app's: the bits of the lane's DRIVE, FILTER, DELAY,
                                                  * REVERB off, tx_core_mix.h TX_MIX_FX_*) */
 #endif
+#ifdef SC_FREE_CNT
+    {PGX_LANE | PL_TRIG, "TRIGGER", 1, F_NUM, 0},   /* (the app's: 0 FREE, the lane plays while its PLAY is on; 1 MIDI,
+                                                 * only while a note on its channel holds it: plugin/src/slot_bridge.h
+                                                 * sb_gate) */
+#endif
     {PG_SCMODE, "MODE", 2, F_ENUM, PGX_NODEF}, {PG_SCALE, "SCALE", NT_NSCALE - 1u, F_ENUM, PGX_NODEF},
     {PG_ROOT, "ROOT", 11, F_NOTE, PGX_NODEF}, {PG_TRANS, "TRANSP", 48, F_TRANS, PGX_NODEF},
     {PG_SELCH, "SELECTED CH", 16, F_MCH, PGX_NODEF}, {PG_LCH0, "LANE 1 CHANNEL", 16, F_MCH, PGX_NODEF},
@@ -315,6 +324,9 @@ static const p_gx_t *p_gx(uint32_t id)
 
 #ifdef TX_LANE_FX
 static uint8_t p_fxoff[SC_N];                   /* each lane's effects off (PL_FXOFF) */
+#endif
+#ifdef SC_FREE_CNT
+static uint8_t p_trig[SC_N];                    /* each lane's TRIGGER (PL_TRIG: 0 FREE, 1 MIDI) */
 #endif
 /* the effects' values (the drive, its filter, the compressor, the grain delay, the reverb) */
 static uint8_t pv_glob[PG_MS0 + TX_MS_NP];      /* (and GROOVE's AMOUNT TYPE SHIFT, 56 .. 58; the M/S's, 96 .. 99) */
@@ -581,6 +593,9 @@ static int32_t p_get(uint32_t id)
 #ifdef TX_LANE_FX
     if (i == PL_FXOFF) return p_fxoff[s];
 #endif
+#ifdef SC_FREE_CNT
+    if (i == PL_TRIG) return p_trig[s];
+#endif
     if (i >= PL_CARD0 && i < PL_CARD0 + SCD_MAX) return p_card_get(s, i - PL_CARD0);
     return 0;
 }
@@ -612,7 +627,11 @@ static void p_set(uint32_t id, int32_t v)
         case PG_SCMODE: nt_scmode = (uint8_t)v; break;
         case PG_TRANS: nt_trans = (int8_t)(v - 24); break;
         case PG_ROOT: nt_root = (uint8_t)v; break;
+#ifdef SC_FREE_CNT
+        case PG_SELCH: break;                   /* (the app's: no SELECTED CH, always OFF: notes go by the lanes' channels) */
+#else
         case PG_SELCH: nt_selch = (uint8_t)v; break;
+#endif
         default:
 #if SC_N > 4
             if (p_lch_lane(i) >= 0) { nt_lch[p_lch_lane(i)] = (uint8_t)v; break; }
@@ -664,6 +683,9 @@ static void p_set(uint32_t id, int32_t v)
     if (i == PL_GPART || i == PL_GCYC) { gr_set[i - PL_GPART][s] = (uint8_t)v; return; }
 #ifdef TX_LANE_FX
     if (i == PL_FXOFF) { p_fxoff[s] = (uint8_t)(v & 15); ln_fx(LN_FX_LANE, s, 0, (uint32_t)(v & 15)); return; }
+#endif
+#ifdef SC_FREE_CNT
+    if (i == PL_TRIG) { p_trig[s] = (uint8_t)(v != 0); return; }
 #endif
     if (i >= PL_CARD0 && i < PL_CARD0 + SCD_MAX) { p_card_set(s, i - PL_CARD0, (uint32_t)v); return; }
 }

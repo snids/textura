@@ -48,8 +48,10 @@ object TexturaBridge {
     const val FXOFF_FILTER = 2
     const val FXOFF_DELAY = 4
     const val FXOFF_REVERB = 8
+    const val PL_TRIG = 51    // the lane's TRIGGER: 0 FREE (plays while ▶ is on), 1 MIDI (plays while a note holds it)
     fun laneId(lane: Int, i: Int): Int = ((if (lane < 4) lane else 12 + lane) shl 8) or i
     fun globalId(i: Int): Int = (4 shl 8) or i
+    fun laneChId(lane: Int): Int = globalId(if (lane < 4) 62 + lane else 68 + lane - 4)   // LANE n CHANNEL: 0 OFF, 1 .. 16
     val ID_LANES = globalId(81)      // lanes in use - 1
     const val ID_KEYS = 0x10001      // MIDI KEYS: PLAY / FM-1 KEYS
     const val ID_PRESET = 0x10000

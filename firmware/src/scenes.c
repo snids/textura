@@ -246,9 +246,15 @@ static void scn_name_of(uint32_t idx, char *s)  /* "F003 GARDEN RAIN", "U05 WATE
                                                  * has no record of it: 100 %, as it sounded) */
 #ifdef TX_LANE_FX
 #define SCN_DEF_FXO (SCN_DEF_MS + 4u)            /* (the app's: each lane's effects off) */
-#define SCN_DEF_N (SCN_DEF_FXO + SC_N)
+#define SCN_DEF_FXE (SCN_DEF_FXO + SC_N)
 #else
-#define SCN_DEF_N (SCN_DEF_MS + 4u)
+#define SCN_DEF_FXE (SCN_DEF_MS + 4u)
+#endif
+#ifdef SC_FREE_CNT
+#define SCN_DEF_TRG SCN_DEF_FXE                  /* (the app's: each lane's TRIGGER) */
+#define SCN_DEF_N (SCN_DEF_TRG + SC_N)
+#else
+#define SCN_DEF_N SCN_DEF_FXE
 #endif
 typedef char scn_grv_after_mf[PG_GRV0 == PG_MF0 + TX_MF_NP ? 1 : -1];   /* (scn_def_id counts on it) */
 typedef char scn_pc_fits[SCN_NF <= SCN_PC_U + 128u - SCN_PC_F2 ? 1 : -1];   /* (every factory scene has a program) */
@@ -270,6 +276,9 @@ static uint32_t scn_def_id(uint32_t i)          /* the i-th default's param id *
     if (i < SCN_DEF_FOL) { i -= SCN_DEF_ENV; return PID(P_ENV, i / TX_EP_N * 16u + i % TX_EP_N); }
     if (i < SCN_DEF_MAT) { i -= SCN_DEF_FOL; return PID(P_ENV, MV_FOL0 + i / TX_FP_N * 16u + i % TX_FP_N); }
     if (i < SCN_DEF_GRV) { i -= SCN_DEF_MAT; return PID(P_MAT, i < MOD_NS * MQ_N ? i : MQ_CC); }
+#ifdef SC_FREE_CNT
+    if (i >= SCN_DEF_TRG) return PID(P_LS(i - SCN_DEF_TRG), PL_TRIG);
+#endif
 #ifdef TX_LANE_FX
     if (i >= SCN_DEF_FXO) return PID(P_LS(i - SCN_DEF_FXO), PL_FXOFF);
 #endif
